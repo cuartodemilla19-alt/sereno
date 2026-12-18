@@ -1,0 +1,45 @@
+# Proyecto de Xcode generado con XcodeGen (https://github.com/yonaskolb/XcodeGen)
+name: Sereno
+options:
+  bundleIdPrefix: app.sereno
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  Sereno:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sereno
+      - path: ../web
+        type: folder
+        buildPhase: resources
+    info:
+      path: Sereno/Info.plist
+      properties:
+        CFBundleDisplayName: Sereno
+        CFBundleDevelopmentRegion: es
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiresFullScreen: false
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.sereno.tareas
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+    scheme: {}

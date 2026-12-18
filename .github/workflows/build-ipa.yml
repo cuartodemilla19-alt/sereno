@@ -1,0 +1,48 @@
+name: Compilar IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar el proyecto de Xcode
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Compilar (sin firmar)
+        working-directory: ios
+        run: |
+          xcodebuild -project Sereno.xcodeproj -target Sereno -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Empaquetar el .ipa
+        run: |
+          mkdir -p Payload
+          cp -R ios/build/Release-iphoneos/Sereno.app Payload/
+          zip -qry Sereno.ipa Payload
+
+      - name: Subir como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sereno-ipa
+          path: Sereno.ipa
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" Sereno.ipa \
+            --title "Sereno 1.0 (compilación ${{ github.run_number }})" \
+            --notes "IPA sin firmar. Instálalo con Sideloadly o AltStore, que lo firman con tu Apple ID."

@@ -1,0 +1,7 @@
+ios/build/
+ios/*.xcodeproj/
+ios/Sereno/Info.plist
+Payload/
+*.ipa
+.DS_Store
+.claude/
