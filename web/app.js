@@ -94,13 +94,24 @@
     dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     select: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="m14.5 17 1.8 1.8 3.2-3.6"/>',
     restore: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5"/>',
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+    req: '<path d="M12 3.5 20.5 12 12 20.5 3.5 12z"/><path d="m9 12 2 2 4-4"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+    map: '<circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="6" r="1.9"/><circle cx="19.5" cy="6" r="1.9"/><circle cx="4.5" cy="18" r="1.9"/><circle cx="19.5" cy="18" r="1.9"/><path d="M9.9 10.7 6.1 7.3M14.1 10.7l3.8-3.4M9.9 13.3l-3.8 3.4M14.1 13.3l3.8 3.4"/>',
+    help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.8" r=".7" fill="currentColor"/>',
+    palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.7 1.8-1.7h2.2a3.9 3.9 0 0 0 3.9-3.9C20.5 6.5 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7.4" r="1" fill="currentColor"/><circle cx="14.5" cy="7.4" r="1" fill="currentColor"/>',
+    minus: '<path d="M5 12h14"/>',
+    fit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+    list2: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/>',
   };
   const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
 
   function pie(p, cls = '') {
     const { done, total } = projectProgress(p);
-    const frac = p.status === 'done' ? 1 : total ? done / total : 0;
-    return `<svg class="pie ${cls}" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="6" stroke-dasharray="${(frac * 18.85).toFixed(2)} 18.85" transform="rotate(-90 9 9)"/></svg>`;
+    return pieSVG(p.status === 'done' ? 1 : total ? done / total : 0, cls, projColor(p));
+  }
+  function pieSVG(frac, cls = '', color = '') {
+    return `<svg class="pie ${cls}" ${color ? `style="color:${color}"` : ''} viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="6" stroke-dasharray="${(frac * 18.85).toFixed(2)} 18.85" transform="rotate(-90 9 9)"/></svg>`;
   }
 
   // ================= Datos =================
@@ -108,14 +119,16 @@
     return { version: 1, tasks: [], projects: [], areas: [], headings: [], tags: [], settings: { theme: 'auto', evening: true, badge: true } };
   }
   function newTaskObj() {
-    return { id: uid(), title: '', notes: '', start: 'inbox', when: null, evening: false, deadline: null, reminder: null, reminded: false, repeat: null, tags: [], checklist: [], projectId: null, areaId: null, headingId: null, status: 'open', completedAt: null, createdAt: Date.now(), order: Date.now(), trashed: false, spawnedId: null };
+    return { id: uid(), title: '', notes: '', start: 'inbox', when: null, evening: false, deadline: null, reminder: null, reminded: false, repeat: null, tags: [], checklist: [], projectId: null, areaId: null, headingId: null, status: 'open', completedAt: null, createdAt: Date.now(), order: Date.now(), trashed: false, spawnedId: null, kind: 'task', requires: [] };
   }
   function newProjectObj(extra) {
-    return Object.assign({ id: uid(), title: '', notes: '', areaId: null, start: 'anytime', when: null, evening: false, deadline: null, tags: [], status: 'open', completedAt: null, createdAt: Date.now(), order: Date.now(), trashed: false }, extra);
+    return Object.assign({ id: uid(), title: '', notes: '', color: '', emoji: '', areaId: null, start: 'anytime', when: null, evening: false, deadline: null, tags: [], status: 'open', completedAt: null, createdAt: Date.now(), order: Date.now(), trashed: false }, extra);
   }
   function normalize(t) {
     if (!Array.isArray(t.tags)) t.tags = [];
     if (!Array.isArray(t.checklist)) t.checklist = [];
+    if (!['task', 'goal', 'req'].includes(t.kind)) t.kind = 'task';
+    if (!Array.isArray(t.requires)) t.requires = [];
     t.checklist.forEach(c => { if (!c.id) c.id = uid(); c.done = !!c.done; c.title = c.title || ''; });
     if (t.projectId) t.areaId = null;
     if (!t.projectId) t.headingId = null;
@@ -128,12 +141,12 @@
     const d = blank(); const tk = todayKey(); let o = Date.now();
     const tag = title => { const g = { id: uid(), title }; d.tags.push(g); return g.id; };
     const tErr = tag('Recados'), tImp = tag('Importante'), tCasa = tag('Casa');
-    const personal = { id: uid(), title: 'Personal', order: o++, tags: [] };
-    const trabajo = { id: uid(), title: 'Trabajo', order: o++, tags: [] };
+    const personal = { id: uid(), title: 'Personal', order: o++, tags: [], color: 'verde' };
+    const trabajo = { id: uid(), title: 'Trabajo', order: o++, tags: [], color: 'violeta' };
     d.areas.push(personal, trabajo);
-    const guia = newProjectObj({ title: 'Conoce Sereno', notes: 'Un recorrido rápido por todo lo que puedes hacer. Completa estas tareas a medida que las pruebes.', areaId: personal.id, order: o++ });
-    const web = newProjectObj({ title: 'Lanzamiento de la web', areaId: trabajo.id, deadline: addDays(tk, 12), order: o++ });
-    const viaje = newProjectObj({ title: 'Viaje a Lisboa', areaId: personal.id, start: 'someday', order: o++ });
+    const guia = newProjectObj({ title: 'Conoce Sereno', emoji: '👋', color: 'indigo', notes: 'Un recorrido rápido por todo lo que puedes hacer. Completa estas tareas a medida que las pruebes.', areaId: personal.id, order: o++ });
+    const web = newProjectObj({ title: 'Lanzamiento de la web', emoji: '🚀', color: 'azul', areaId: trabajo.id, deadline: addDays(tk, 12), order: o++ });
+    const viaje = newProjectObj({ title: 'Viaje a Lisboa', emoji: '✈️', color: 'naranja', areaId: personal.id, start: 'someday', order: o++ });
     d.projects.push(guia, web, viaje);
     const h1 = { id: uid(), projectId: guia.id, title: 'Lo básico', order: o++ };
     const h2 = { id: uid(), projectId: guia.id, title: 'Organízate', order: o++ };
@@ -160,9 +173,18 @@
     task('Revisar el correo pendiente', { when: tk, areaId: trabajo.id });
     task('Leer 20 páginas', { when: tk, evening: true, repeat: 'day', areaId: personal.id });
     task('Pagar el alquiler', { when: addDays(tk, 3), tags: [tImp], areaId: personal.id, repeat: 'month', reminder: '09:00' });
+    task('Abre el mapa mental de un proyecto', { projectId: guia.id, headingId: h2.id, notes: 'Pulsa «Mapa» arriba a la derecha del proyecto para ver sus objetivos, requisitos y tareas como un mapa.' });
+    task('Tener la web publicada antes de fin de mes', { projectId: web.id, kind: 'goal' });
+    task('Conseguir 100 suscriptores en el primer mes', { projectId: web.id, kind: 'goal' });
+    const dominio = task('Dominio comprado', { projectId: web.id, kind: 'req', status: 'done', completedAt: Date.now() - 2 * 864e5 });
+    const textosOk = task('Textos aprobados por el equipo', { projectId: web.id, kind: 'req' });
     task('Revisión de diseño con el equipo', { when: addDays(tk, 1), projectId: web.id, reminder: '10:30' });
-    task('Preparar los textos de la portada', { projectId: web.id, deadline: addDays(tk, 5) });
+    const textos = task('Preparar los textos de la portada', { projectId: web.id, deadline: addDays(tk, 5) });
     task('Elegir proveedor de hosting', { projectId: web.id, status: 'done', completedAt: Date.now() - 864e5 });
+    task('Publicar la web', { projectId: web.id, requires: [textos.id, textosOk.id, dominio.id] });
+    task('Conocer Lisboa en 5 días', { projectId: viaje.id, kind: 'goal' });
+    task('Pasaporte en vigor', { projectId: viaje.id, kind: 'req' });
+    task('Presupuesto de 800 €', { projectId: viaje.id, kind: 'req' });
     task('Regar las plantas', { areaId: personal.id, tags: [tCasa], repeat: 'week', when: addDays(tk, 2) });
     task('Buscar vuelos', { projectId: viaje.id });
     task('Reservar alojamiento', { projectId: viaje.id });
@@ -175,8 +197,8 @@
     for (const k of Object.keys(b)) if (!Array.isArray(data[k]) && k !== 'settings' && k !== 'version') data[k] = [];
     data.settings = Object.assign(b.settings, data.settings || {});
     data.tasks.forEach(t => { Object.assign(t, Object.assign(newTaskObj(), t)); normalize(t); });
-    data.projects.forEach(p => { if (!Array.isArray(p.tags)) p.tags = []; });
-    data.areas.forEach(a => { if (!Array.isArray(a.tags)) a.tags = []; });
+    data.projects.forEach(p => { if (!Array.isArray(p.tags)) p.tags = []; p.color = p.color || ''; p.emoji = p.emoji || ''; });
+    data.areas.forEach(a => { if (!Array.isArray(a.tags)) a.tags = []; a.color = a.color || ''; });
     return data;
   }
   function load() {
@@ -188,7 +210,7 @@
   }
 
   let db = load();
-  const ui = { tagFilter: null, selected: new Set(), selecting: false, showDone: false };
+  const ui = { tagFilter: null, selected: new Set(), selecting: false, showDone: false, mapToggled: new Set(), mapShowDone: true, qaText: '', qaFocus: false };
   const modals = [];
   let saveTimer;
   function save() {
@@ -263,6 +285,20 @@
     if (o.when) return o.when <= tk ? (o.evening ? 'Esta noche' : 'Hoy') : fmtLong(o.when);
     return o.start === 'someday' ? 'Algún día' : 'Sin fecha';
   }
+  const PALETTE = [['indigo', '#5b5bd6'], ['azul', '#0d74ce'], ['turquesa', '#12a594'], ['verde', '#30a46c'], ['lima', '#6a9f1f'], ['ambar', '#d99a00'], ['naranja', '#ef6c00'], ['rojo', '#e5484d'], ['rosa', '#d6409f'], ['violeta', '#8e4ec6'], ['marron', '#a18072'], ['gris', '#8b8d98']];
+  const PAL = Object.fromEntries(PALETTE);
+  const EMOJIS = ['🎯', '🚀', '💼', '🏠', '📚', '💪', '🧘', '✈️', '🎨', '🎵', '💡', '🛒', '💰', '🌱', '🍳', '🎓', '❤️', '⚽', '🔧', '📝', '🐾', '🎁', '👋', '📈'];
+  const KINDS = { task: 'Tarea', goal: 'Objetivo', req: 'Requisito' };
+  const KIND_ICON = { task: 'check', goal: 'target', req: 'req' };
+  function projColor(p) {
+    if (!p) return 'var(--c-project)';
+    if (PAL[p.color]) return PAL[p.color];
+    const a = p.areaId && A(p.areaId);
+    return a && PAL[a.color] ? PAL[a.color] : 'var(--c-project)';
+  }
+  const areaColor = a => (a && PAL[a.color]) || 'var(--c-area)';
+  const ptitle = p => (p.emoji ? p.emoji + ' ' : '') + (p.title || 'Nuevo proyecto');
+  const isBlocked = t => t.status === 'open' && (t.requires || []).some(id => { const r = T(id); return !!r && r.status === 'open' && !r.trashed; });
 
   // ================= Mutaciones =================
   function setWhen(o, w) {
@@ -330,6 +366,7 @@
       case 'project': return P(r.id) ? { projectId: r.id, start: 'anytime' } : {};
       case 'area': return A(r.id) ? { areaId: r.id, start: 'anytime' } : {};
       case 'tag': return TAG(r.id) ? { tags: [r.id] } : {};
+      case 'map': return P(r.id) ? { projectId: r.id, start: 'anytime' } : {};
       default: return {};
     }
   }
@@ -368,9 +405,12 @@
   const LISTS = [
     ['inbox', 'Bandeja de entrada', 'inbox'], ['today', 'Hoy', 'today'], ['upcoming', 'Próximo', 'upcoming'],
     ['anytime', 'Cuando sea', 'anytime'], ['someday', 'Algún día', 'someday'], ['logbook', 'Registro', 'logbook'], ['trash', 'Papelera', 'trash'],
+    ['map', 'Mapa mental', 'map'],
   ];
+  const TAB_VIEWS = ['inbox', 'today', 'upcoming', 'map'];
   const areaLink = a => `<a class="g-link" href="#/area/${a.id}">${icon('area')}<span>${esc(a.title) || 'Nueva área'}</span></a>`;
-  const projLink = p => `<a class="g-link" href="#/project/${p.id}">${pie(p)}<span>${esc(p.title) || 'Nuevo proyecto'}</span></a>`;
+  const projLink = p => `<a class="g-link" href="#/project/${p.id}">${pie(p)}<span>${esc(ptitle(p))}</span></a>`;
+  const segToggle = (mode, id) => `<div class="seg mini"><a href="#/project/${id}" class="${mode === 'list' ? 'on' : ''}">${icon('list2')}<span>Lista</span></a><a href="#/map/${id}" class="${mode === 'map' ? 'on' : ''}">${icon('map')}<span>Mapa</span></a></div>`;
 
   function buildView(r) {
     const tk = todayKey();
@@ -386,7 +426,7 @@
         const projs = db.projects.filter(p => projOpen(p) && p.when && p.when <= tk).sort(byOrder);
         const groups = [{ key: 'day', zone: 'today', okey: 'todayOrder', data: 'data-evening="0"', items: all.filter(t => !(eveOn && t.evening)), projects: projs }];
         if (eveOn) groups.push({ key: 'eve', zone: 'today', okey: 'todayOrder', data: 'data-evening="1"', head: `<span class="c-evening">${icon('moon')}</span>Esta noche`, items: all.filter(t => t.evening), keepEmpty: all.some(t => t.evening) });
-        return { title: 'Hoy', icon: 'today', color: 'today', ctx: { showParent: true }, groups, empty: 'Nada para hoy. ¡Disfruta del día!' };
+        return { title: 'Hoy', icon: 'today', color: 'today', ctx: { showParent: true }, groups, sub: todaySub(), empty: 'Nada para hoy. Escribe arriba lo que quieras hacer o disfruta del día.' };
       }
       case 'upcoming': {
         const map = new Map(); const pmap = new Map();
@@ -489,10 +529,13 @@
         const a = p.areaId && A(p.areaId);
         const banner = p.trashed ? `<div class="banner">Este proyecto está en la papelera. <button class="btn sm" data-a="prestore">Restaurar</button></div>`
           : p.status !== 'open' ? `<div class="banner">Proyecto ${p.status === 'done' ? 'completado' : 'cancelado'}. <button class="btn sm" data-a="preopen">Reabrir</button></div>` : '';
+        const prog = projectProgress(p);
+        const pct = prog.total ? Math.round(prog.done / prog.total * 100) : 0;
+        const progHTML = `<div class="proj-prog" style="--c:${projColor(p)}"><div class="pbar"><span style="width:${pct}%"></span></div><span>${prog.total ? `${prog.done} de ${prog.total} completadas` : 'Sin tareas todavía'}</span></div>`;
         return {
-          title: p.title, editable: 'project', placeholder: 'Nuevo proyecto', iconHTML: pie(p, 'big'), color: 'project',
-          crumb: a ? areaLink(a) : '',
-          sub: `${banner}<textarea class="vh-notes" data-edit="project-notes" rows="1" placeholder="Notas">${esc(p.notes)}</textarea>${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}`,
+          title: p.title, editable: 'project', placeholder: 'Nuevo proyecto', iconHTML: p.emoji ? `<span class="vh-emo">${p.emoji}</span>` : pie(p, 'big'), color: 'project',
+          crumb: a ? areaLink(a) : '', actions: segToggle('list', p.id),
+          sub: `${banner}${progHTML}<textarea class="vh-notes" data-edit="project-notes" rows="1" placeholder="Notas">${esc(p.notes)}</textarea>${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}`,
           ctx: { showWhen: true }, groups, footer,
           empty: heads.length ? null : 'Este proyecto aún no tiene tareas. Pulsa + para añadir la primera.',
         };
@@ -503,7 +546,7 @@
         const items = activeTasks().filter(t => !t.projectId && t.areaId === a.id).sort(byOrder);
         const tagChips = a.tags.length ? `<div class="chips"><button class="chip" data-a="atags">${icon('tag')}${a.tags.map(id => TAG(id)).filter(Boolean).map(g => esc(g.title)).join(', ')}</button></div>` : '';
         return {
-          title: a.title, editable: 'area', placeholder: 'Nueva área', icon: 'area', color: 'area', sub: tagChips,
+          title: a.title, editable: 'area', placeholder: 'Nueva área', iconHTML: `<span style="color:${areaColor(a)}">${icon('area')}</span>`, color: 'area', sub: tagChips,
           ctx: { showWhen: true },
           groups: [{ key: 'ap', sortable: false, projects: projs, items: [] }, { key: 'at', items, head: projs.length && items.length ? 'Tareas' : '' }],
           empty: 'Esta área está vacía. Añade proyectos o tareas.',
@@ -533,6 +576,10 @@
 
   function rowHTML(t, ctx) {
     const tk = todayKey(); const m = [];
+    const blocked = isBlocked(t);
+    if (t.kind === 'goal') m.push(`<span class="m-kind goal">${icon('target')}Objetivo</span>`);
+    else if (t.kind === 'req') m.push(`<span class="m-kind req">${icon('req')}Requisito</span>`);
+    if (blocked) m.push(`<span class="m-kind lock" title="Depende de otras tareas sin completar">${icon('lock')}Bloqueada</span>`);
     if (ctx.showWhen) {
       if (t.when && t.when <= tk) m.push(`<span class="m-when on">${icon(t.evening ? 'moon' : 'today')}${t.evening ? 'Esta noche' : 'Hoy'}</span>`);
       else if (t.when) m.push(`<span class="m-when">${icon('upcoming')}${fmtDate(t.when)}</span>`);
@@ -546,8 +593,8 @@
     if (t.notes && t.notes.trim()) m.push(`<span class="m-i" title="Tiene notas">${icon('note')}</span>`);
     if (t.deadline && t.status === 'open') m.push(deadlineBadge(t.deadline));
     const st = statusCls(t.status);
-    return `<div class="row task ${st} ${ui.selected.has(t.id) ? 'sel' : ''}" data-id="${t.id}">
-      <button class="cb ${st}" data-cb aria-label="${t.status === 'open' ? 'Completar' : 'Reabrir'}">${icon(t.status === 'canceled' ? 'close' : 'check')}</button>
+    return `<div class="row task ${st} ${blocked ? 'blocked' : ''} ${ui.selected.has(t.id) ? 'sel' : ''}" data-id="${t.id}">
+      <button class="cb ${st} k-${t.kind}" data-cb aria-label="${t.status === 'open' ? 'Completar' : 'Reabrir'}">${icon(t.status === 'canceled' ? 'close' : 'check')}</button>
       <div class="r-main"><div class="r-title">${t.title ? esc(t.title) : '<span class="ph">Nueva tarea</span>'}</div>${m.length ? `<div class="r-meta">${m.join('')}</div>` : ''}</div>
     </div>`;
   }
@@ -559,7 +606,7 @@
     if (p.deadline && p.status === 'open') m.push(deadlineBadge(p.deadline));
     return `<div class="row prow ${statusCls(p.status)} ${projDeferred(p) ? 'dim' : ''}" data-pid="${p.id}">
       <span class="p-pie">${pie(p)}</span>
-      <div class="r-main"><div class="r-title">${p.title ? esc(p.title) : '<span class="ph">Nuevo proyecto</span>'}</div>${m.length ? `<div class="r-meta">${m.join('')}</div>` : ''}</div>
+      <div class="r-main"><div class="r-title">${p.title ? esc(ptitle(p)) : `${p.emoji || ''}<span class="ph">Nuevo proyecto</span>`}</div>${m.length ? `<div class="r-meta">${m.join('')}</div>` : ''}</div>
       ${n ? `<span class="r-n">${n}</span>` : ''}
     </div>`;
   }
@@ -586,16 +633,17 @@
     const item = (key, name, ic, n, nCls = '') => `<a class="nav-item ${cur === key ? 'active' : ''}" href="#/${key}" data-drop="${key}"><span class="ni-ic c-${ic}">${icon(ic)}</span><span class="ni-name">${name}</span>${n ? `<span class="ni-n ${nCls}">${n}</span>` : ''}</a>`;
     const pItem = p => {
       const n = projectOpenCount(p);
-      return `<a class="nav-item proj ${cur === 'project/' + p.id ? 'active' : ''} ${projDeferred(p, tk) ? 'dim' : ''}" href="#/project/${p.id}" data-drop="project:${p.id}"><span class="ni-ic c-project">${pie(p)}</span><span class="ni-name">${p.title ? esc(p.title) : 'Nuevo proyecto'}</span>${n ? `<span class="ni-n">${n}</span>` : ''}</a>`;
+      return `<a class="nav-item proj ${cur === 'project/' + p.id ? 'active' : ''} ${projDeferred(p, tk) ? 'dim' : ''}" href="#/project/${p.id}" data-drop="project:${p.id}"><span class="ni-ic c-project">${pie(p)}</span><span class="ni-name">${esc(ptitle(p))}</span>${n ? `<span class="ni-n">${n}</span>` : ''}</a>`;
     };
     let h = '<nav class="nav">';
     h += `<div class="nav-sec">${item('inbox', 'Bandeja de entrada', 'inbox', inboxN)}</div>`;
     h += `<div class="nav-sec">${item('today', 'Hoy', 'today', tItems.length, urgent ? 'urgent' : '')}${item('upcoming', 'Próximo', 'upcoming')}${item('anytime', 'Cuando sea', 'anytime')}${item('someday', 'Algún día', 'someday')}</div>`;
+    h += `<div class="nav-sec">${item('map', 'Mapa mental', 'map')}</div>`;
     h += `<div class="nav-sec">${item('logbook', 'Registro', 'logbook')}${item('trash', 'Papelera', 'trash')}</div>`;
     const loose = looseProjects();
     if (loose.length) h += `<div class="nav-sec">${loose.map(pItem).join('')}</div>`;
     sortedAreas().forEach(a => {
-      h += `<div class="nav-sec area"><a class="nav-item area-item ${cur === 'area/' + a.id ? 'active' : ''}" href="#/area/${a.id}" data-drop="area:${a.id}"><span class="ni-ic c-area">${icon('area')}</span><span class="ni-name">${a.title ? esc(a.title) : 'Nueva área'}</span></a>${areaProjects(a.id).map(pItem).join('')}</div>`;
+      h += `<div class="nav-sec area"><a class="nav-item area-item ${cur === 'area/' + a.id ? 'active' : ''}" href="#/area/${a.id}" data-drop="area:${a.id}"><span class="ni-ic" style="color:${areaColor(a)}">${icon('area')}</span><span class="ni-name">${a.title ? esc(a.title) : 'Nueva área'}</span></a>${areaProjects(a.id).map(pItem).join('')}</div>`;
     });
     return h + '</nav>';
   }
@@ -608,7 +656,7 @@
   }
 
   function homeHTML() {
-    return `<div class="home-top"><h1 class="app-name">Sereno</h1><button class="icon-btn" data-a="settings" aria-label="Ajustes">${icon('gear')}</button></div>
+    return `<div class="home-top"><h1 class="app-name">Sereno</h1><div class="vh-acts"><button class="icon-btn" data-a="help" aria-label="Guía rápida">${icon('help')}</button><button class="icon-btn" data-a="settings" aria-label="Ajustes">${icon('gear')}</button></div></div>
       <button class="home-search" data-a="search">${icon('search')}<span>Búsqueda rápida</span></button>
       ${navHTML()}
       <div class="home-new"><button class="btn" data-a="newproject">${icon('plus')}Nuevo proyecto</button><button class="btn" data-a="newarea">${icon('plus')}Nueva área</button></div>`;
@@ -618,6 +666,7 @@
     const main = $('#main'); const r = route(); const st = main.scrollTop;
     document.body.dataset.view = r.view;
     if (r.view === 'home') { main.innerHTML = `<div class="view home">${homeHTML()}</div>`; main.scrollTop = st; return; }
+    if (r.view === 'map') { renderMap(r); return; }
     const v = buildView(r);
     if (!v) { location.replace(isMobile() ? '#/' : '#/today'); return; }
     // Etiquetas presentes en la vista
@@ -632,18 +681,20 @@
       : `<h1 class="vh-title">${esc(v.title)}</h1>`;
     main.innerHTML = `<div class="view v-${r.view}">
       <div class="vh-top">
-        ${isMobile() ? `<button class="back" data-a="back">${icon('back')}<span>Listas</span></button>` : (v.crumb || '<span></span>')}
+        ${isMobile() ? (TAB_VIEWS.includes(r.view) ? '<span></span>' : `<button class="back" data-a="back">${icon('back')}<span>Listas</span></button>`) : (v.crumb || '<span></span>')}
         <div class="vh-acts">${v.actions || ''}<button class="icon-btn" data-a="search" aria-label="Buscar">${icon('search')}</button><button class="icon-btn" data-a="menu" aria-label="Más opciones">${icon('more')}</button></div>
       </div>
       <header class="vh"><span class="vh-ic c-${v.color}">${v.iconHTML || icon(v.icon)}</span>${titleEl}</header>
       ${v.sub || ''}
-      ${tags.length ? `<div class="tagbar"><button class="chip ${!ui.tagFilter ? 'on' : ''}" data-a="tagf" data-tag="">Todas</button>${tags.map(g => `<button class="chip ${ui.tagFilter === g.id ? 'on' : ''}" data-a="tagf" data-tag="${g.id}">${esc(g.title)}</button>`).join('')}</div>` : ''}
+      ${['logbook', 'trash'].includes(r.view) ? '' : quickAddHTML()}
+      ${tags.length ?`<div class="tagbar"><button class="chip ${!ui.tagFilter ? 'on' : ''}" data-a="tagf" data-tag="">Todas</button>${tags.map(g => `<button class="chip ${ui.tagFilter === g.id ? 'on' : ''}" data-a="tagf" data-tag="${g.id}">${esc(g.title)}</button>`).join('')}</div>` : ''}
       ${body}
       ${!hasItems && v.empty ? `<div class="empty"><span class="c-${v.color}">${v.iconHTML ? icon('project') : icon(v.icon)}</span><p>${esc(v.empty)}</p></div>` : ''}
       ${v.footer || ''}
     </div>`;
     main.scrollTop = st;
     bindInlineEdits(r);
+    bindQuickAdd();
   }
 
   function bindInlineEdits(r) {
@@ -682,6 +733,7 @@
     renderSidebar();
     renderMain();
     renderSelbar();
+    renderTabbar();
     const v = route().view;
     $('#fab').hidden = v === 'logbook' || v === 'trash';
   }
@@ -857,6 +909,7 @@
         <div class="ed-top"><button class="cb big" data-ecb aria-label="Completar"></button>
           <textarea class="ed-title" rows="1" placeholder="Nueva tarea" enterkeyhint="done" aria-label="Título"></textarea>
           <button class="icon-btn ed-x" data-x aria-label="Cerrar">${icon('close')}</button></div>
+        <div class="ed-quick"></div>
         <textarea class="ed-notes" rows="2" placeholder="Notas" aria-label="Notas"></textarea>
         <div class="ed-cl"></div>
         <div class="ed-meta"></div>
@@ -868,7 +921,25 @@
     const changed = () => { save(); renderSoon(); };
     title.value = t.title; notes.value = t.notes || '';
 
-    const drawCb = () => { ecb.className = 'cb big ' + statusCls(t.status); ecb.innerHTML = icon(t.status === 'canceled' ? 'close' : 'check'); };
+    const quick = $('.ed-quick', el);
+    const drawQuick = () => {
+      const tk = todayKey();
+      const cur = t.when ? (t.when <= tk ? (t.evening ? 'evening' : 'today') : t.when === addDays(tk, 1) ? 'tomorrow' : 'date') : t.start === 'someday' ? 'someday' : '';
+      const qb = (w, ic, l) => `<button data-qw="${w}" class="${cur === w ? 'on' : ''}">${icon(ic)}${l}</button>`;
+      quick.innerHTML = `<div class="seg kind">${Object.keys(KINDS).map(k => `<button data-kind="${k}" class="k-${k} ${t.kind === k ? 'on' : ''}">${icon(KIND_ICON[k])}${KINDS[k]}</button>`).join('')}</div>
+        <div class="qw">${qb('today', 'today', 'Hoy')}${db.settings.evening ? qb('evening', 'moon', 'Esta noche') : ''}${qb('tomorrow', 'upcoming', 'Mañana')}${qb('someday', 'someday', 'Algún día')}<button data-qw="pick" class="${cur === 'date' ? 'on' : ''}">${icon('upcoming')}${cur === 'date' ? esc(fmtDate(t.when)) : 'Otra fecha…'}</button></div>`;
+    };
+    quick.addEventListener('click', e => {
+      const k = e.target.closest('[data-kind]');
+      if (k) { t.kind = k.dataset.kind; drawCb(); drawMeta(); changed(); return; }
+      const w = e.target.closest('[data-qw]'); if (!w) return;
+      const v = w.dataset.qw;
+      if (v === 'pick') { pickWhen(t, x => { setWhen(t, x); normalize(t); drawMeta(); changed(); }); return; }
+      const tk = todayKey();
+      const cur = t.when ? (t.when <= tk ? (t.evening ? 'evening' : 'today') : t.when === addDays(tk, 1) ? 'tomorrow' : 'date') : t.start === 'someday' ? 'someday' : '';
+      setWhen(t, cur === v ? 'clear' : v); normalize(t); drawMeta(); changed();
+    });
+    const drawCb = () => { ecb.className = 'cb big ' + statusCls(t.status) + ' k-' + t.kind; ecb.innerHTML = icon(t.status === 'canceled' ? 'close' : 'check'); };
     const drawCL = focusId => {
       cl.innerHTML = t.checklist.map(c => `<div class="cl-i ${c.done ? 'is-done' : ''}" data-cid="${c.id}"><button class="cb sm ${c.done ? 'is-done' : ''}" data-clcb aria-label="Marcar">${icon('check')}</button><input class="cl-in" value="${esc(c.title)}" placeholder="Elemento" enterkeyhint="next"><button class="icon-btn sm" data-cldel aria-label="Quitar">${icon('close')}</button></div>`).join('')
         + `<button class="ed-addcl" data-claddbtn>${icon('list')}<span>${t.checklist.length ? 'Añadir elemento' : 'Añadir lista de comprobación'}</span></button>`;
@@ -883,12 +954,15 @@
       const tagNames = t.tags.map(TAG).filter(Boolean);
       const proj = t.projectId && P(t.projectId);
       const hs = proj ? db.headings.filter(h => h.projectId === proj.id).sort(byOrder) : [];
+      const deps = t.requires.map(T).filter(x => x && !x.trashed);
+      drawQuick();
       meta.innerHTML = `
         <button class="ed-row" data-e="when"><span class="er-ic c-${t.evening ? 'evening' : t.start === 'someday' ? 'someday' : 'today'}">${icon(t.evening ? 'moon' : t.start === 'someday' && !t.when ? 'someday' : 'today')}</span><span class="er-l">Cuándo</span><span class="er-v">${esc(whenLabel(t))}</span></button>
         <button class="ed-row" data-e="deadline"><span class="er-ic c-danger">${icon('flag')}</span><span class="er-l">Fecha límite</span><span class="er-v">${t.deadline ? deadlineBadge(t.deadline) : 'Ninguna'}</span></button>
         <div class="ed-row ${t.when ? '' : 'off'}"><span class="er-ic">${icon('bell')}</span><span class="er-l">Recordatorio</span><span class="er-v">${t.when ? `<input type="time" data-e="reminder" value="${t.reminder || ''}" aria-label="Hora del recordatorio">${t.reminder ? `<button class="icon-btn sm" data-e="noreminder" aria-label="Quitar recordatorio">${icon('close')}</button>` : ''}` : 'Elige antes un «Cuándo»'}</span></div>
         <div class="ed-row"><span class="er-ic">${icon('repeat')}</span><span class="er-l">Repetir</span><span class="er-v"><select data-e="repeat" aria-label="Repetir">${REPEATS.map(([v, l]) => `<option value="${v}" ${(t.repeat || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></span></div>
         <button class="ed-row" data-e="tags"><span class="er-ic">${icon('tag')}</span><span class="er-l">Etiquetas</span><span class="er-v">${tagNames.length ? tagNames.map(x => `<span class="m-tag">${esc(x.title)}</span>`).join('') : 'Ninguna'}</span></button>
+        <button class="ed-row" data-e="deps"><span class="er-ic">${icon('lock')}</span><span class="er-l">Depende de</span><span class="er-v">${deps.length ? deps.map(d => `<span class="m-dep ${d.status !== 'open' ? 'ok' : ''}">${esc(d.title || 'Tarea')}</span>`).join('') : 'Nada'}</span></button>
         <div class="ed-row"><span class="er-ic">${icon('move')}</span><span class="er-l">Lista</span><span class="er-v"><select data-e="list" aria-label="Lista">${listOptions(listValue(t))}</select></span></div>
         ${hs.length ? `<div class="ed-row"><span class="er-ic">${icon('heading')}</span><span class="er-l">Encabezado</span><span class="er-v"><select data-e="heading" aria-label="Encabezado"><option value="">Ninguno</option>${hs.map(h => `<option value="${h.id}" ${t.headingId === h.id ? 'selected' : ''}>${esc(h.title || 'Sin título')}</option>`).join('')}</select></span></div>` : ''}`;
     };
@@ -934,6 +1008,7 @@
       else if (k === 'deadline') pickDate('Fecha límite', t.deadline, d => { t.deadline = d; drawMeta(); changed(); });
       else if (k === 'tags') pickTags(t.tags, ids => { t.tags = ids; drawMeta(); changed(); });
       else if (k === 'noreminder') { t.reminder = null; drawMeta(); changed(); }
+      else if (k === 'deps') pickDeps(t, ids => { t.requires = ids; drawMeta(); changed(); });
     });
     meta.addEventListener('change', e => {
       const k = e.target.dataset.e;
@@ -1061,6 +1136,8 @@
           ? { label: 'Completar proyecto', icon: 'logbook', fn: () => completeProject(p) }
           : { label: 'Reabrir proyecto', icon: 'restore', fn: () => act('Proyecto reabierto', () => { p.status = 'open'; p.completedAt = null; }) });
         items.push(
+          { label: 'Ver como mapa mental', icon: 'map', fn: () => { location.hash = '#/map/' + p.id; } },
+          { label: 'Color e icono…', icon: 'palette', fn: () => { snapshot(); pickStyle(p, true, () => { save(); render(); }); } },
           { label: 'Cuándo…', icon: 'today', fn: () => pickWhen(p, w => act(null, () => setWhen(p, w)), { evening: false }) },
           { label: 'Fecha límite…', icon: 'flag', fn: () => pickDate('Fecha límite', p.deadline, d => act(null, () => { p.deadline = d; })) },
           { label: 'Etiquetas…', icon: 'tag', fn: () => { snapshot(); pickTags(p.tags, ids => { p.tags = ids; save(); render(); }); } },
@@ -1076,6 +1153,7 @@
       const a = A(r.id);
       items.push(
         { label: 'Nuevo proyecto en esta área', icon: 'project', fn: () => createProject(a.id) },
+        { label: 'Color del área…', icon: 'palette', fn: () => { snapshot(); pickStyle(a, false, () => { save(); render(); }); } },
         { label: 'Etiquetas del área…', icon: 'tag', fn: () => { snapshot(); pickTags(a.tags, ids => { a.tags = ids; save(); render(); }); } },
         '-',
         { label: 'Eliminar área', icon: 'trash', danger: true, fn: () => deleteArea(a) },
@@ -1088,7 +1166,7 @@
       items.push({ label: 'Renombrar etiqueta…', icon: 'tag', fn: () => renameTag(g) }, '-');
     }
     if (!['logbook', 'trash'].includes(r.view)) items.push({ label: 'Seleccionar tareas', icon: 'select', fn: () => { ui.selecting = true; renderSelbar(); } });
-    items.push({ label: 'Búsqueda rápida', icon: 'search', fn: openSearch }, { label: 'Ajustes', icon: 'gear', fn: openSettings });
+    items.push({ label: 'Búsqueda rápida', icon: 'search', fn: openSearch }, { label: 'Guía rápida', icon: 'help', fn: openHelp }, { label: 'Ajustes', icon: 'gear', fn: openSettings });
     openMenu(anchor, items);
   }
   async function renameTag(g) {
@@ -1128,31 +1206,55 @@
   }
 
   // ================= Arrastrar y soltar =================
-  let drag = null, suppressClick = false;
+  let drag = null, suppressClick = false, swipeActive = false;
   function initDrag() {
     $('#main').addEventListener('pointerdown', e => {
-      if (e.button !== 0 || modals.length || ui.selecting) return;
+      if (e.button !== 0 || modals.length) return;
       const row = e.target.closest('.row.task');
       if (!row || e.target.closest('[data-cb],input,textarea,select,a')) return;
-      if (!row.closest('.g-list[data-sortable]')) return;
-      const sx = e.clientX, sy = e.clientY, touch = e.pointerType !== 'mouse';
-      let started = false, timer = null, last = e;
+      const touch = e.pointerType !== 'mouse';
+      const sortable = !ui.selecting && !!row.closest('.g-list[data-sortable]');
+      const canSwipe = touch && !ui.selecting && route().view !== 'trash';
+      if (!sortable && !canSwipe) return;
+      const sx = e.clientX, sy = e.clientY;
+      let started = false, swiping = false, timer = null, last = e, sdx = 0;
       const begin = ev => { started = true; startDrag(row, ev); };
       const end = () => { clearTimeout(timer); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); };
       const move = ev => {
         last = ev;
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (swiping) {
+          sdx = Math.max(-150, Math.min(150, dx));
+          row.style.setProperty('--sx', sdx + 'px');
+          row.classList.toggle('sw-done', sdx > 40);
+          row.classList.toggle('sw-when', sdx < -40);
+          return;
+        }
         if (!started) {
-          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) { if (touch) end(); else begin(ev); }
+          if (Math.hypot(dx, dy) > 8) {
+            if (canSwipe && Math.abs(dx) > Math.abs(dy) * 1.3) { swiping = true; swipeActive = true; clearTimeout(timer); row.classList.add('swiping'); return; }
+            if (touch || !sortable) end(); else begin(ev);
+          }
           return;
         }
         dragMove(ev);
       };
-      const up = ev => { const was = started; end(); if (was) dragEnd(ev); };
-      const cancel = () => { const was = started; end(); if (was) dragAbort(); };
-      if (touch) timer = setTimeout(() => begin(last), 380);
+      const finishSwipe = commit => {
+        swipeActive = false;
+        row.classList.remove('swiping', 'sw-done', 'sw-when');
+        row.style.removeProperty('--sx');
+        suppressClick = true; setTimeout(() => { suppressClick = false; }, 80);
+        if (!commit) return;
+        const id = row.dataset.id;
+        if (sdx > 90) toggleComplete(id);
+        else if (sdx < -90) { const t = T(id); if (t) pickWhen(t, w => act('Fecha actualizada', () => { setWhen(t, w); normalize(t); })); }
+      };
+      const up = ev => { const was = started; end(); if (swiping) finishSwipe(true); else if (was) dragEnd(ev); };
+      const cancel = () => { const was = started; end(); if (swiping) finishSwipe(false); else if (was) dragAbort(); };
+      if (touch && sortable) timer = setTimeout(() => begin(last), 380);
       addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
     });
-    addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+    addEventListener('touchmove', e => { if (drag || swipeActive) e.preventDefault(); }, { passive: false });
     document.addEventListener('contextmenu', e => { if (drag || (e.target.closest && e.target.closest('#main .row'))) e.preventDefault(); });
   }
   function startDrag(row, ev) {
@@ -1269,6 +1371,7 @@
         <label class="sw-row"><span>Mostrar «Esta noche» en Hoy</span><input type="checkbox" class="sw" data-set="evening" ${s.evening ? 'checked' : ''}></label>
         <label class="sw-row"><span>Número de tareas de hoy en el icono</span><input type="checkbox" class="sw" data-set="badge" ${s.badge ? 'checked' : ''}></label>
         <button class="row-btn" data-s="notif">${icon('bell')}<span>Permitir notificaciones de recordatorios</span></button>
+        <button class="row-btn" data-s="help">${icon('help')}<span>Ver la guía rápida</span></button>
       </section>
       <section><h3>Etiquetas</h3><div class="tag-admin"></div>
         <div class="tp-new"><input placeholder="Nueva etiqueta…" aria-label="Nueva etiqueta"><button class="btn sm" data-s="addtag">Añadir</button></div></section>
@@ -1308,7 +1411,8 @@
         const inp = $('.tp-new input', el); const v = inp.value.trim();
         if (v && !db.tags.some(g => norm(g.title) === norm(v))) { db.tags.push({ id: uid(), title: v }); save(); render(); }
         inp.value = ''; drawTags();
-      } else if (k === 'export') exportData();
+      } else if (k === 'help') { m.close(); openHelp(); }
+      else if (k === 'export') exportData();
       else if (k === 'reset') {
         const ok = await ask('¿Borrar todos los datos?', 'Se eliminarán todas las tareas, proyectos, áreas y etiquetas de este dispositivo.', [{ label: 'Borrar todo', value: true, cls: 'danger' }, { label: 'Cancelar', value: false }]);
         if (ok) { snapshot(); db = blank(); save(); m.close(); location.hash = isMobile() ? '#/' : '#/inbox'; render(); toast('Datos borrados', { label: 'Deshacer', fn: undo }); }
@@ -1374,6 +1478,429 @@
     }
   }
 
+  // ================= Añadir rápido (lenguaje natural) =================
+  const WD = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
+  function parseQuick(text) {
+    const tk = todayKey(); const out = { tags: [], newTags: [] };
+    let s = ' ' + text.trim() + ' ';
+    const take = (re, fn) => { const m = s.match(re); if (!m) return false; if (fn(m) === false) return false; s = s.replace(m[0], ' '); return true; };
+    if (!take(/^\s*(objetivo|meta)\s*:\s*/i, () => { out.kind = 'goal'; })) take(/^\s*(requisito|req|necesito)\s*:\s*/i, () => { out.kind = 'req'; });
+    const rules = [
+      [/\s(pasado\s+ma[nñ]ana)(?=\s)/i, () => addDays(tk, 2)],
+      [/\s(esta\s+noche|esta\s+tarde)(?=\s)/i, () => 'evening'],
+      [/\s(hoy)(?=\s)/i, () => 'today'],
+      [/\s(ma[nñ]ana)(?=\s)/i, () => addDays(tk, 1)],
+      [/\s(alg[uú]n\s+d[ií]a)(?=\s)/i, () => 'someday'],
+      [/\s(?:el\s+|este\s+|pr[oó]ximo\s+)?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(?=\s)/i, m => { const d = WD[norm(m[1])]; return addDays(tk, ((d - new Date().getDay() + 7) % 7) || 7); }],
+      [/\sen\s+(\d{1,3})\s+d[ií]as?(?=\s)/i, m => addDays(tk, +m[1])],
+      [/\sen\s+(\d{1,2})\s+semanas?(?=\s)/i, m => addDays(tk, 7 * m[1])],
+      [/\s(?:el\s+)?(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?(?=\s)/, m => {
+        const d = +m[1], mo = +m[2]; if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
+        const y0 = new Date().getFullYear(); const y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : y0;
+        let k = `${y}-${pad(mo)}-${pad(d)}`; if (!m[3] && k < tk) k = `${y0 + 1}-${pad(mo)}-${pad(d)}`; return k;
+      }],
+      [/\s(?:el\s+)?(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?=\s)/i, m => {
+        const mo = MON.indexOf(norm(m[2])) + 1; const d = +m[1]; if (d < 1 || d > 31) return null;
+        const y0 = new Date().getFullYear(); let k = `${y0}-${pad(mo)}-${pad(d)}`; if (k < tk) k = `${y0 + 1}-${pad(mo)}-${pad(d)}`; return k;
+      }],
+    ];
+    for (const [re, fn] of rules) { const m = s.match(re); if (m) { const v = fn(m); if (v) { out.when = v; s = s.replace(m[0], ' '); break; } } }
+    take(/\s(?:a\s+las?\s+)?(\d{1,2}):(\d{2})(?=\s)/i, m => { if (+m[1] > 23 || +m[2] > 59) return false; out.reminder = `${pad(+m[1])}:${m[2]}`; });
+    if (!out.reminder) take(/\sa\s+las?\s+(\d{1,2})(?:\s*(?:h|horas))?(?=\s)/i, m => { if (+m[1] > 23) return false; out.reminder = `${pad(+m[1])}:00`; });
+    s = s.replace(/(^|\s)#([\p{L}\p{N}_-]+)/gu, (_, sp, name) => {
+      const g = db.tags.find(x => norm(x.title) === norm(name));
+      if (g) { if (!out.tags.includes(g.id)) out.tags.push(g.id); } else if (!out.newTags.includes(name)) out.newTags.push(name);
+      return ' ';
+    });
+    if (out.reminder && !out.when) out.when = 'today';
+    out.title = s.replace(/\s+/g, ' ').trim();
+    return out;
+  }
+  const whenText = w => w === 'today' ? 'Hoy' : w === 'evening' ? 'Esta noche' : w === 'someday' ? 'Algún día' : fmtLong(w);
+  function quickChips(p) {
+    const c = [];
+    if (p.kind) c.push(`<span class="qc k-${p.kind}">${icon(KIND_ICON[p.kind])}${KINDS[p.kind]}</span>`);
+    if (p.when) c.push(`<span class="qc">${icon(p.when === 'evening' ? 'moon' : p.when === 'someday' ? 'someday' : 'today')}${esc(whenText(p.when))}</span>`);
+    if (p.reminder) c.push(`<span class="qc">${icon('bell')}${p.reminder}</span>`);
+    p.tags.forEach(id => c.push(`<span class="qc">${icon('tag')}${esc(TAG(id).title)}</span>`));
+    p.newTags.forEach(n => c.push(`<span class="qc">${icon('tag')}${esc(n)} · nueva</span>`));
+    return c.join('') + `<span class="qc-hint">${c.length ? 'Pulsa Intro para añadir' : 'Pulsa Intro para añadir · prueba «mañana», «viernes 18:00», «#casa» u «objetivo: …»'}</span>`;
+  }
+  function quickAddHTML() {
+    return `<div class="qa"><span class="qa-ic">${icon('plus')}</span><input class="qa-in" placeholder="Añadir tarea…  (ej.: llamar a Ana mañana 10:00 #trabajo)" enterkeyhint="done" aria-label="Añadir tarea" value="${esc(ui.qaText)}"><div class="qa-prev"></div></div>`;
+  }
+  function bindQuickAdd() {
+    const inp = $('#main .qa-in'); if (!inp) return;
+    const box = inp.closest('.qa'), prev = $('.qa-prev', box);
+    const show = () => { ui.qaText = inp.value; const has = !!inp.value.trim(); box.classList.toggle('has', has); prev.innerHTML = has ? quickChips(parseQuick(inp.value)) : ''; };
+    inp.addEventListener('input', show);
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); if (inp.value.trim()) quickCreate(inp.value); }
+      else if (e.key === 'Escape') { e.stopPropagation(); inp.value = ''; show(); inp.blur(); }
+    });
+    show();
+    if (ui.qaFocus) { ui.qaFocus = false; inp.focus(); }
+  }
+  function placeLabel(t) {
+    const tk = todayKey();
+    if (t.when) return t.when <= tk ? (t.evening ? 'Esta noche' : 'Hoy') : fmtLong(t.when);
+    if (t.start === 'someday') return 'Algún día';
+    if (t.projectId && P(t.projectId)) return ptitle(P(t.projectId));
+    if (t.areaId && A(t.areaId)) return A(t.areaId).title;
+    return t.start === 'inbox' ? 'Bandeja de entrada' : 'Cuando sea';
+  }
+  function quickCreate(text) {
+    const p = parseQuick(text);
+    if (!p.title) { toast('Escribe también qué tienes que hacer'); return; }
+    snapshot();
+    const t = Object.assign(newTaskObj(), contextDefaults());
+    t.title = p.title;
+    if (p.kind) t.kind = p.kind;
+    p.newTags.forEach(n => { const g = { id: uid(), title: n }; db.tags.push(g); p.tags.push(g.id); });
+    t.tags = [...new Set([...(t.tags || []), ...p.tags])];
+    if (p.when) setWhen(t, p.when);
+    if (p.reminder) { t.reminder = p.reminder; requestNotif(); }
+    normalize(t);
+    db.tasks.push(t);
+    ui.qaText = ''; ui.qaFocus = true;
+    save(); render();
+    toast('Añadida en ' + placeLabel(t), { label: 'Deshacer', fn: undo });
+  }
+
+  // ================= Tarjeta de Hoy, celebración, pestañas =================
+  function todaySub() {
+    const tk = todayKey(); const left = todayItems().length;
+    const done = db.tasks.filter(t => t.status === 'done' && !t.trashed && t.completedAt && toKey(new Date(t.completedAt)) === tk).length;
+    const total = left + done; const pct = total ? Math.round(done / total * 100) : 0;
+    const d = new Date(); const h = d.getHours();
+    const hi = h < 6 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
+    const msg = !total ? 'No tienes nada programado para hoy.' : left === 0 ? '¡Todo listo por hoy! 🎉' : `${done} de ${total} hechas · ${left === 1 ? 'te queda 1' : `te quedan ${left}`}`;
+    return `<div class="today-card"><div class="tc-top"><span class="tc-hi">${hi}</span><span class="tc-date">${cap(DOW[d.getDay()])}, ${d.getDate()} de ${MON[d.getMonth()]}</span></div>${total ? `<div class="pbar"><span style="width:${pct}%"></span></div>` : ''}<div class="tc-msg">${msg}</div></div>`;
+  }
+  function celebrate() {
+    const box = document.createElement('div'); box.className = 'confetti';
+    const cols = ['#5b5bd6', '#f08c00', '#30a46c', '#d6409f', '#12a594', '#d99a00'];
+    for (let i = 0; i < 44; i++) {
+      const s = document.createElement('i');
+      s.style.left = (Math.random() * 100) + '%'; s.style.background = cols[i % cols.length];
+      s.style.animationDelay = (Math.random() * 0.35) + 's';
+      s.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px'); s.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
+      box.appendChild(s);
+    }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 2600);
+    post({ type: 'haptic' });
+  }
+  const TABS = [['inbox', 'Bandeja', 'inbox'], ['today', 'Hoy', 'today'], ['upcoming', 'Próximo', 'upcoming'], ['map', 'Mapa', 'map'], ['home', 'Listas', 'list2']];
+  function renderTabbar() {
+    const tb = $('#tabbar'); if (!tb) return;
+    const v = route().view; const inN = qInbox().length, tN = todayItems().length;
+    tb.innerHTML = TABS.map(([k, l, ic]) => {
+      const on = v === k || (k === 'home' && !TABS.some(x => x[0] === v));
+      const n = k === 'inbox' ? inN : k === 'today' ? tN : 0;
+      return `<a href="#/${k === 'home' ? '' : k}" class="tb ${on ? 'on' : ''}">${icon(ic)}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`;
+    }).join('');
+  }
+
+  // ================= Selectores: estilo, dependencias, guía =================
+  function pickStyle(o, withEmoji, cb) {
+    const m = openModal(`<div class="pick"><div class="m-head"><h3>${withEmoji ? 'Color e icono' : 'Color'}</h3><button class="icon-btn" data-x aria-label="Cerrar">${icon('close')}</button></div>
+      <div class="swatches">${PALETTE.map(([k, c]) => `<button class="sw-c ${o.color === k ? 'on' : ''}" data-col="${k}" style="background:${c}" aria-label="${k}"></button>`).join('')}<button class="sw-c none ${!o.color ? 'on' : ''}" data-col="" aria-label="Sin color">${icon('close')}</button></div>
+      ${withEmoji ? `<div class="emojis">${EMOJIS.map(e => `<button class="emo ${o.emoji === e ? 'on' : ''}" data-emo="${e}">${e}</button>`).join('')}<button class="emo none ${!o.emoji ? 'on' : ''}" data-emo="" aria-label="Sin icono">${icon('close')}</button></div>` : ''}
+      <button class="btn primary wide" data-x>Listo</button></div>`, 'pickm');
+    m.el.addEventListener('click', e => {
+      const c = e.target.closest('[data-col]'), em = e.target.closest('[data-emo]');
+      if (c) { o.color = c.dataset.col; $$('[data-col]', m.el).forEach(b => b.classList.toggle('on', b === c)); cb(); }
+      if (em) { o.emoji = em.dataset.emo; $$('[data-emo]', m.el).forEach(b => b.classList.toggle('on', b === em)); cb(); }
+    });
+  }
+  function pickDeps(t, cb) {
+    const sel = new Set(t.requires);
+    const same = x => t.projectId && x.projectId === t.projectId ? 0 : 1;
+    const cands = db.tasks.filter(x => x.id !== t.id && !x.trashed && (x.status === 'open' || sel.has(x.id)) && !(x.requires || []).includes(t.id))
+      .sort((a, b) => same(a) - same(b) || byOrder(a, b));
+    const m = openModal(`<div class="pick"><div class="m-head"><h3>Depende de…</h3><button class="icon-btn" data-x aria-label="Cerrar">${icon('close')}</button></div>
+      <p class="hint">Esta tarea quedará bloqueada hasta que completes las que marques aquí.</p>
+      <input class="field" placeholder="Buscar tarea…" aria-label="Buscar tarea"><div class="tp-list dep-list"></div><button class="btn primary wide" data-x>Listo</button></div>`, 'pickm');
+    const list = $('.dep-list', m.el), inp = $('input', m.el);
+    const draw = () => {
+      const q = norm(inp.value.trim());
+      list.innerHTML = cands.filter(x => !q || norm(x.title).includes(q)).slice(0, 80).map(x => `<button class="tp-i ${sel.has(x.id) ? 'on' : ''}" data-tid="${x.id}">${icon(KIND_ICON[x.kind])}<span>${esc(x.title || 'Nueva tarea')}<small>${esc(parentLabel(x))}</small></span><span class="tp-ck">${icon('check')}</span></button>`).join('') || '<p class="hint">No hay otras tareas pendientes.</p>';
+    };
+    list.addEventListener('click', e => { const b = e.target.closest('[data-tid]'); if (!b) return; const id = b.dataset.tid; sel.has(id) ? sel.delete(id) : sel.add(id); draw(); cb([...sel]); });
+    inp.addEventListener('input', draw); draw();
+  }
+  function openHelp() {
+    const g = (ic, col, title, text) => `<div class="hg"><span class="hg-ic c-${col}">${icon(ic)}</span><div><b>${title}</b><p>${text}</p></div></div>`;
+    openModal(`<div class="settings help"><div class="m-head"><h2>Guía rápida</h2><button class="icon-btn" data-x aria-label="Cerrar">${icon('close')}</button></div>
+      <div class="help-g">
+        ${g('plus', 'inbox', 'Añade en segundos', 'Escribe en la barra «Añadir tarea» y pulsa Intro. Entiende fechas, horas y etiquetas: «llamar a Ana mañana 10:00 #trabajo», «viernes», «en 3 días», «25/12», «objetivo: correr 10 km».')}
+        ${g('today', 'today', 'Planifica tu día', 'Hoy reúne lo que toca hoy y lo que dejas para esta noche. Próximo es tu calendario y Algún día guarda las ideas para más adelante.')}
+        ${g('map', 'map', 'Mapas mentales', 'Mira cada proyecto como un mapa con sus objetivos, requisitos y tareas. Arrastra para moverte, pellizca o usa + y − para el zoom y toca + en una rama para añadir.')}
+        ${g('target', 'goal', 'Objetivos y requisitos', 'Al abrir una tarea elige si es Tarea, Objetivo o Requisito. Con «Depende de» queda bloqueada hasta que completes otras.')}
+        ${g('check', 'logbook', 'Gestos en el móvil', 'Desliza una tarea a la derecha para completarla y a la izquierda para cambiar su fecha. Mantén pulsado para arrastrarla.')}
+        ${g('palette', 'project', 'Hazlo tuyo', 'Dale a cada proyecto un color y un icono desde su menú ···. Cambia a modo oscuro en Ajustes.')}
+      </div><button class="btn primary wide" data-x>¡Entendido!</button></div>`, 'sheet');
+  }
+
+  // ================= Mapa mental =================
+  const NS = { root: [240, 66], area: [200, 52], project: [216, 56], branch: [180, 44], task: [236, 54], check: [200, 36] };
+  const MGAP = 12, HGAP = 54;
+  const mapViews = new Map();
+  const isCol = n => n.children.length > 0 && n.type !== 'root' && (!!n.defCol !== ui.mapToggled.has(n.id));
+  function whenShort(t) {
+    if (t.when) return t.when <= todayKey() ? (t.evening ? 'Esta noche' : 'Hoy') : fmtDate(t.when);
+    return t.start === 'someday' ? 'Algún día' : '';
+  }
+  function taskNode(t, color) {
+    const done = t.status !== 'open';
+    const sub = [done ? '' : whenShort(t), t.deadline && !done ? 'Límite ' + fmtDate(t.deadline) : '', t.checklist.length ? `${t.checklist.filter(c => c.done).length}/${t.checklist.length} pasos` : ''].filter(Boolean).join(' · ');
+    return {
+      id: 't' + t.id, type: 'task', kind: t.kind, title: t.title || 'Nueva tarea', sub, done, canceled: t.status === 'canceled', blocked: isBlocked(t),
+      ref: t.id, color, defCol: true,
+      children: t.checklist.map(c => ({ id: 'c' + c.id, type: 'check', kind: 'task', title: c.title || 'Elemento', done: c.done, ref: t.id, cid: c.id, color, children: [] })),
+    };
+  }
+  function projectBranches(p, color) {
+    const items = db.tasks.filter(t => t.projectId === p.id && !t.trashed && t.status !== 'canceled' && (ui.mapShowDone || t.status === 'open')).sort(byOrder);
+    const prog = xs => xs.length ? `${xs.filter(x => x.status === 'done').length} de ${xs.length} hechos` : '';
+    const goals = items.filter(t => t.kind === 'goal'), reqs = items.filter(t => t.kind === 'req'), tasks = items.filter(t => t.kind === 'task');
+    const kids = [
+      { id: 'g' + p.id, type: 'branch', kind: 'goal', title: 'Objetivos', sub: prog(goals) || 'Toca + para añadir uno', color: 'var(--c-goal)', add: { projectId: p.id, kind: 'goal' }, children: goals.map(t => taskNode(t, 'var(--c-goal)')) },
+      { id: 'r' + p.id, type: 'branch', kind: 'req', title: 'Requisitos', sub: prog(reqs) || 'Lo que necesitas', color: 'var(--c-req)', add: { projectId: p.id, kind: 'req' }, children: reqs.map(t => taskNode(t, 'var(--c-req)')) },
+    ];
+    const heads = db.headings.filter(h => h.projectId === p.id).sort(byOrder);
+    const hids = new Set(heads.map(h => h.id));
+    const loose = tasks.filter(t => !t.headingId || !hids.has(t.headingId));
+    if (loose.length || !heads.length) kids.push({ id: 'k' + p.id, type: 'branch', kind: 'task', title: 'Tareas', sub: prog(loose) || 'Pasos para lograrlo', color, add: { projectId: p.id }, children: loose.map(t => taskNode(t, color)) });
+    heads.forEach(h => {
+      const hs = tasks.filter(t => t.headingId === h.id);
+      kids.push({ id: 'h' + h.id, type: 'branch', kind: 'task', title: h.title || 'Encabezado', sub: prog(hs) || 'Sin tareas', color, add: { projectId: p.id, headingId: h.id }, children: hs.map(t => taskNode(t, color)) });
+    });
+    return kids;
+  }
+  function projectNodeOf(p, type) {
+    const color = projColor(p); const { done, total } = projectProgress(p);
+    return { id: 'p' + p.id, type, title: ptitle(p), sub: total ? `${done} de ${total} completadas` : 'Sin tareas todavía', pct: total ? done / total : 0, color, ref: p.id, defCol: type === 'project', children: projectBranches(p, color) };
+  }
+  function buildMapTree(r) {
+    if (r.id) { const p = P(r.id); return p ? projectNodeOf(p, 'root') : null; }
+    const kids = [];
+    const inbox = qInbox();
+    if (inbox.length) kids.push({ id: 'inbox', type: 'branch', kind: 'inbox', title: 'Bandeja de entrada', sub: `${inbox.length} sin organizar`, color: 'var(--c-inbox)', defCol: true, add: { start: 'inbox' }, children: inbox.map(t => taskNode(t, 'var(--c-inbox)')) });
+    sortedAreas().forEach(a => {
+      const col = areaColor(a);
+      const projs = areaProjects(a.id);
+      const loose = activeTasks().filter(t => !t.projectId && t.areaId === a.id).sort(byOrder);
+      const ch = projs.map(p => projectNodeOf(p, 'project'));
+      if (loose.length) ch.push({ id: 'al' + a.id, type: 'branch', kind: 'task', title: 'Tareas sueltas', sub: `${loose.length} pendientes`, color: col, defCol: true, add: { areaId: a.id }, children: loose.map(t => taskNode(t, col)) });
+      kids.push({ id: 'a' + a.id, type: 'area', title: a.title || 'Nueva área', sub: `${projs.length} ${projs.length === 1 ? 'proyecto' : 'proyectos'}`, color: col, ref: a.id, addProject: a.id, children: ch });
+    });
+    const lp = looseProjects();
+    if (lp.length) kids.push({ id: 'lp', type: 'area', title: 'Otros proyectos', sub: `${lp.length} ${lp.length === 1 ? 'proyecto' : 'proyectos'}`, color: 'var(--c-project)', addProject: '', children: lp.map(p => projectNodeOf(p, 'project')) });
+    return { id: 'root', type: 'root', title: 'Mi mapa', sub: `${todayItems().length} para hoy · ${db.projects.filter(projOpen).length} proyectos`, color: 'var(--accent)', children: kids };
+  }
+  function layoutMap(root, oneSide) {
+    const meas = n => {
+      const h = NS[n.type][1];
+      if (isCol(n) || !n.children.length) return (n._sh = h);
+      const c = n.children.reduce((s, k) => s + meas(k), 0) + MGAP * (n.children.length - 1);
+      return (n._sh = Math.max(h, c));
+    };
+    const place = (n, x, top, dir) => {
+      const [w, h] = NS[n.type];
+      n._w = w; n._h = h; n._dir = dir; n._x = dir === 1 ? x : x - w; n._y = top + (n._sh - h) / 2;
+      if (isCol(n) || !n.children.length) return;
+      const tot = n.children.reduce((s, k) => s + k._sh, 0) + MGAP * (n.children.length - 1);
+      let y = top + (n._sh - tot) / 2;
+      const nx = dir === 1 ? x + w + HGAP : x - w - HGAP;
+      n.children.forEach(k => { place(k, nx, y, dir); y += k._sh + MGAP; });
+    };
+    const [rw, rh] = NS.root;
+    Object.assign(root, { _w: rw, _h: rh, _x: -rw / 2, _y: -rh / 2, _dir: 0 });
+    const kids = root.children; kids.forEach(meas);
+    let right = kids, left = [];
+    if (!oneSide && kids.length > 1) {
+      const total = kids.reduce((s, k) => s + k._sh + MGAP, 0); let acc = 0; right = []; left = [];
+      kids.forEach(k => { if (acc < total / 2 || !right.length) { right.push(k); acc += k._sh + MGAP; } else left.push(k); });
+    }
+    const stack = (arr, dir) => {
+      const tot = arr.reduce((s, k) => s + k._sh, 0) + MGAP * Math.max(0, arr.length - 1);
+      let y = -tot / 2; const x = dir === 1 ? rw / 2 + HGAP : -rw / 2 - HGAP;
+      arr.forEach(k => { place(k, x, y, dir); y += k._sh + MGAP; });
+    };
+    stack(right, 1); stack(left, -1);
+  }
+  function renderMap(r) {
+    const main = $('#main');
+    const tree = buildMapTree(r);
+    if (!tree) { location.replace('#/map'); return; }
+    const p = r.id ? P(r.id) : null;
+    layoutMap(tree, isMobile());
+    const nodes = [], links = [];
+    const walk = (n, par) => { nodes.push(n); if (par) links.push([par, n]); if (!isCol(n)) n.children.forEach(c => walk(c, n)); };
+    walk(tree, null);
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    nodes.forEach(n => { minX = Math.min(minX, n._x); minY = Math.min(minY, n._y); maxX = Math.max(maxX, n._x + n._w); maxY = Math.max(maxY, n._y + n._h); });
+    const PADM = 70, ox = -minX + PADM, oy = -minY + PADM, W = maxX - minX + PADM * 2, Hh = maxY - minY + PADM * 2;
+    const linkSVG = ([a, b]) => {
+      const dir = b._dir || 1;
+      const x1 = (dir === 1 ? a._x + a._w : a._x) + ox, y1 = a._y + a._h / 2 + oy;
+      const x2 = (dir === 1 ? b._x : b._x + b._w) + ox, y2 = b._y + b._h / 2 + oy;
+      const mx = (x1 + x2) / 2;
+      return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" stroke="${b.color}" stroke-width="${a.type === 'root' ? 3.5 : a.type === 'task' ? 1.5 : 2.4}" fill="none" stroke-linecap="round" opacity="${b.done ? 0.45 : 0.85}"/>`;
+    };
+    const deps = [];
+    nodes.filter(n => n.type === 'task').forEach(n => {
+      (T(n.ref).requires || []).forEach(id => {
+        const a = byId.get('t' + id); if (!a) return;
+        const ax = a._x + a._w / 2, bx = n._x + n._w / 2;
+        let d;
+        if (Math.abs(ax - bx) < 30) {
+          const x1 = a._x + a._w + ox, y1 = a._y + a._h / 2 + oy, x2 = n._x + n._w + ox, y2 = n._y + n._h / 2 + oy;
+          d = `M${x1},${y1} C${x1 + 60},${y1} ${x2 + 60},${y2} ${x2 + 4},${y2}`;
+        } else {
+          const x1 = (ax < bx ? a._x + a._w : a._x) + ox, y1 = a._y + a._h / 2 + oy, x2 = (ax < bx ? n._x : n._x + n._w) + ox, y2 = n._y + n._h / 2 + oy;
+          const mx = (x1 + x2) / 2; d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+        }
+        deps.push(`<path class="dep" d="${d}" marker-end="url(#arr)"/>`);
+      });
+    });
+    const nodeHTML = n => {
+      const col = isCol(n);
+      const cls = ['mn', 'mn-' + n.type, n.kind ? 'k-' + n.kind : '', n.done ? 'done' : '', n.blocked ? 'blocked' : ''].join(' ');
+      const tog = n.children.length && n.type !== 'root' ? `<button class="mn-tog ${n._dir === -1 ? 'l' : 'r'}" data-mtog aria-label="${col ? 'Expandir' : 'Contraer'}">${col ? n.children.length : icon('minus')}</button>` : '';
+      const check = n.type === 'task' || n.type === 'check' ? `<button class="mcb k-${n.kind || 'task'} ${n.done ? 'on' : ''}" data-mcb aria-label="Completar">${icon(n.canceled ? 'close' : 'check')}</button>` : '';
+      let ic = '';
+      if (n.type === 'branch') ic = icon(n.kind === 'goal' ? 'target' : n.kind === 'req' ? 'req' : n.kind === 'inbox' ? 'inbox' : 'heading');
+      else if (n.type === 'area') ic = icon('area');
+      else if (n.pct != null) ic = pieSVG(n.pct, '', n.type === 'root' ? '#fff' : n.color);
+      else if (n.type === 'root') ic = icon('map');
+      const add = n.add || n.addProject != null ? `<button class="mn-add" data-madd aria-label="Añadir">${icon('plus')}</button>` : '';
+      return `<div class="${cls}" data-nid="${n.id}" style="left:${n._x + ox}px;top:${n._y + oy}px;width:${n._w}px;height:${n._h}px;--c:${n.color || 'var(--accent)'}" title="${esc(n.title)}">${check}${ic ? `<span class="mn-ic">${ic}</span>` : ''}<div class="mn-body"><div class="mn-t">${esc(n.title)}</div>${n.sub ? `<div class="mn-s">${esc(n.sub)}</div>` : ''}</div>${n.blocked ? `<span class="mn-lock" title="Bloqueada">${icon('lock')}</span>` : ''}${add}${tog}</div>`;
+    };
+    const empty = !p && !db.projects.some(projOpen) && !db.areas.length;
+    main.innerHTML = `<div class="map-view">
+      <div class="map-top">
+        ${isMobile() && p ? `<button class="back" data-a="mapback">${icon('back')}<span>Mapa</span></button>` : ''}
+        <div class="map-title"><span class="vh-ic">${p ? (p.emoji ? `<span class="vh-emo">${p.emoji}</span>` : pie(p, 'big')) : `<span class="c-map">${icon('map')}</span>`}</span><h1>${p ? esc(p.title || 'Nuevo proyecto') : 'Mapa mental'}</h1></div>
+        <div class="vh-acts">${p ? segToggle('map', p.id) : ''}<button class="icon-btn" data-a="mapmenu" aria-label="Opciones del mapa">${icon('more')}</button></div>
+      </div>
+      <div class="map-legend"><span class="lg k-goal">${icon('target')}Objetivo</span><span class="lg k-req">${icon('req')}Requisito</span><span class="lg k-task">${icon('check')}Tarea</span><span class="lg lock">${icon('lock')}Bloqueada</span><span class="lg dep-l"><i></i>Depende de</span><span class="lg-hint">${p ? 'Toca una tarea para abrirla · + para añadir' : 'Toca un proyecto para ver su mapa'}</span></div>
+      <div class="map-canvas">
+        <div class="map-stage" style="width:${W}px;height:${Hh}px">
+          <svg class="map-links" width="${W}" height="${Hh}" aria-hidden="true"><defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--muted)"/></marker></defs>${links.map(linkSVG).join('')}${deps.join('')}</svg>
+          ${nodes.map(nodeHTML).join('')}
+        </div>
+        ${empty ? `<div class="map-empty">${icon('map')}<p>Crea un proyecto o un área y aparecerá aquí como un mapa.</p><button class="btn primary" data-a="newproject">${icon('plus')}Nuevo proyecto</button></div>` : ''}
+      </div>
+      <div class="map-zoom"><button class="icon-btn" data-z="out" aria-label="Alejar">${icon('minus')}</button><span class="mz-v"></span><button class="icon-btn" data-z="in" aria-label="Acercar">${icon('plus')}</button><button class="icon-btn" data-z="fit" aria-label="Ajustar a la pantalla">${icon('fit')}</button></div>
+    </div>`;
+
+    const canvas = $('.map-canvas', main), stage = $('.map-stage', main), zv = $('.mz-v', main);
+    const key = (location.hash || '#/map') + (isMobile() ? '|m' : '|d');
+    let vs = mapViews.get(key);
+    const apply = () => { stage.style.transform = `translate(${vs.rx - ox * vs.s}px, ${vs.ry - oy * vs.s}px) scale(${vs.s})`; zv.textContent = Math.round(vs.s * 100) + '%'; };
+    const fit = () => {
+      const cw = canvas.clientWidth, ch = canvas.clientHeight;
+      const s = Math.max(isMobile() ? 0.6 : 0.72, Math.min(1, Math.min(cw / W, ch / Hh)));
+      const rcx = tree._x + ox + tree._w / 2, rcy = tree._y + oy + tree._h / 2;
+      const tx = W * s <= cw ? (cw - W * s) / 2 : (isMobile() ? 12 - (tree._x + ox - PADM) * s : cw / 2 - rcx * s);
+      const ty = Hh * s <= ch ? (ch - Hh * s) / 2 : ch / 2 - rcy * s;
+      vs = { s, rx: tx + ox * s, ry: ty + oy * s }; mapViews.set(key, vs); apply();
+    };
+    if (vs) apply(); else fit();
+    const zoomAt = (f, cx, cy) => {
+      const ns = Math.min(2.5, Math.max(0.25, vs.s * f)); const k = ns / vs.s;
+      vs.rx = cx - (cx - vs.rx) * k; vs.ry = cy - (cy - vs.ry) * k; vs.s = ns; apply();
+    };
+    $('.map-zoom', main).addEventListener('click', e => {
+      const b = e.target.closest('[data-z]'); if (!b) return;
+      const cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2;
+      if (b.dataset.z === 'in') zoomAt(1.25, cx, cy); else if (b.dataset.z === 'out') zoomAt(0.8, cx, cy); else fit();
+    });
+    const toggleNode = n => { ui.mapToggled.has(n.id) ? ui.mapToggled.delete(n.id) : ui.mapToggled.add(n.id); renderMain(); };
+    const nodeClick = target => {
+      const el = target.closest('.mn'); if (!el) return;
+      const n = byId.get(el.dataset.nid); if (!n) return;
+      if (target.closest('[data-mtog]')) { toggleNode(n); return; }
+      if (target.closest('[data-madd]')) {
+        if (n.addProject != null) createProject(n.addProject || null);
+        else { if (isCol(n)) ui.mapToggled.has(n.id) ? ui.mapToggled.delete(n.id) : ui.mapToggled.add(n.id); createTask(Object.assign({ start: 'anytime' }, n.add)); }
+        return;
+      }
+      if (target.closest('[data-mcb]')) {
+        const t = T(n.ref); if (!t) return;
+        snapshot();
+        if (n.type === 'check') { const c = t.checklist.find(x => x.id === n.cid); if (c) c.done = !c.done; }
+        else if (t.status === 'open') { completeTask(t); post({ type: 'haptic' }); } else reopenTask(t);
+        save(); render(); return;
+      }
+      if (n.type === 'task' || n.type === 'check') openTask(n.ref);
+      else if (n.type === 'project') location.hash = '#/map/' + n.ref;
+      else if (n.type === 'root' && p) location.hash = '#/project/' + p.id;
+      else if (n.children.length) toggleNode(n);
+      else if (n.add) createTask(Object.assign({ start: 'anytime' }, n.add));
+      else if (n.type === 'area' && n.ref) location.hash = '#/area/' + n.ref;
+    };
+    const pts = new Map(); let pan = null, pinch = null, moved = false, downTarget = null;
+    canvas.addEventListener('pointerdown', e => {
+      if (e.target.closest('.map-empty')) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
+      if (pts.size === 1) { pan = { x: e.clientX, y: e.clientY, rx: vs.rx, ry: vs.ry }; moved = false; downTarget = e.target; }
+      else if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: vs.s }; moved = true; }
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size >= 2) {
+        const [a, b] = [...pts.values()]; const rect = canvas.getBoundingClientRect();
+        zoomAt((pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d) / vs.s, (a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top);
+        return;
+      }
+      if (!pan) return;
+      const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+      if (!moved && Math.hypot(dx, dy) > 6) { moved = true; canvas.classList.add('panning'); }
+      if (moved) { vs.rx = pan.rx + dx; vs.ry = pan.ry + dy; apply(); }
+    });
+    const up = e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      if (pts.size === 1) { const [a] = [...pts.values()]; pan = { x: a.x, y: a.y, rx: vs.rx, ry: vs.ry }; return; }
+      canvas.classList.remove('panning');
+      const tgt = downTarget; pan = null; downTarget = null;
+      if (!moved && e.type === 'pointerup' && tgt) nodeClick(tgt);
+    };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - rect.left, e.clientY - rect.top);
+      else { vs.rx -= e.deltaX; vs.ry -= e.deltaY; apply(); }
+    }, { passive: false });
+  }
+  function mapMenu(anchor) {
+    const r = route(); const p = r.id && P(r.id);
+    const full = buildMapTree(r); const all = [];
+    const walk = n => { all.push(n); n.children.forEach(walk); };
+    if (full) walk(full);
+    const items = [
+      { label: 'Expandir todo', icon: 'plus', fn: () => { ui.mapToggled = new Set(all.filter(n => n.defCol && n.children.length && n.type !== 'check').map(n => n.id)); renderMain(); } },
+      { label: 'Contraer todo', icon: 'minus', fn: () => { ui.mapToggled = new Set(all.filter(n => !n.defCol && n.children.length && n.type !== 'root').map(n => n.id)); renderMain(); } },
+      { label: ui.mapShowDone ? 'Ocultar completadas' : 'Mostrar completadas', icon: 'logbook', fn: () => { ui.mapShowDone = !ui.mapShowDone; renderMain(); } },
+      { label: 'Centrar el mapa', icon: 'fit', fn: () => { mapViews.delete((location.hash || '#/map') + (isMobile() ? '|m' : '|d')); renderMain(); } },
+    ];
+    if (p) items.push('-',
+      { label: 'Ver como lista', icon: 'list2', fn: () => { location.hash = '#/project/' + p.id; } },
+      { label: 'Color e icono…', icon: 'palette', fn: () => { snapshot(); pickStyle(p, true, () => { save(); render(); }); } },
+      { label: 'Añadir encabezado', icon: 'heading', fn: () => { snapshot(); db.headings.push({ id: uid(), projectId: p.id, title: 'Nueva fase', order: Date.now() }); save(); render(); toast('Encabezado añadido: cámbiale el nombre desde la vista de lista'); } });
+    items.push('-', { label: 'Guía rápida', icon: 'help', fn: openHelp });
+    openMenu(anchor, items);
+  }
+
   // ================= Eventos globales =================
   function newInContext() {
     const r = route();
@@ -1389,9 +1916,10 @@
     if (row) {
       const st = statusCls(t.status);
       row.classList.remove('is-done', 'is-canceled'); if (st) row.classList.add(st);
-      const cb = $('[data-cb]', row); cb.className = 'cb ' + st;
+      const cb = $('[data-cb]', row); cb.className = 'cb ' + st + ' k-' + t.kind;
     }
-    renderSidebar();
+    if (t.status === 'done' && route().view === 'today' && todayItems().length === 0) { celebrate(); toast('¡Todo listo por hoy! Buen trabajo.'); }
+    renderSidebar(); renderTabbar();
     clearTimeout(toggleComplete.timer);
     toggleComplete.timer = setTimeout(renderMain, 900);
   }
@@ -1417,6 +1945,9 @@
       case 'atags': { const a = A(r.id); if (a) { snapshot(); pickTags(a.tags, ids => { a.tags = ids; save(); render(); }); } break; }
       case 'preopen': { const p = P(r.id); if (p) act('Proyecto reabierto', () => { p.status = 'open'; p.completedAt = null; }); break; }
       case 'prestore': { const p = P(r.id); if (p) restoreProject(p); break; }
+      case 'help': openHelp(); break;
+      case 'mapmenu': mapMenu(el); break;
+      case 'mapback': location.hash = '#/map'; break;
       default: break;
     }
   }
@@ -1464,7 +1995,7 @@
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!modals.length) openSearch(); return; }
       if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); return; }
       if (typing || modals.length || mod) return;
-      if (e.altKey && /^Digit[1-7]$/.test(e.code)) { e.preventDefault(); location.hash = '#/' + LISTS[+e.code.slice(5) - 1][0]; return; }
+      if (e.altKey && /^Digit[1-8]$/.test(e.code)) { e.preventDefault(); location.hash = '#/' + LISTS[+e.code.slice(5) - 1][0]; return; }
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); newInContext(); }
       else if (e.key === 'i' || e.key === 'I') { e.preventDefault(); createTask({}); }
       else if (e.key === '/') { e.preventDefault(); openSearch(); }
@@ -1500,6 +2031,7 @@
     post({ type: 'save', json: JSON.stringify(db) });
     syncDevice();
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !native) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (!db.settings.seenHelp) { db.settings.seenHelp = true; save(); setTimeout(openHelp, 600); }
   }
   init();
 })();
