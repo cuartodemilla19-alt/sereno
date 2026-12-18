@@ -103,6 +103,10 @@
     minus: '<path d="M5 12h14"/>',
     fit: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     list2: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/>',
+    share: '<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M7 10.5H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1"/>',
+    users: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.8c1.8.6 3.1 2.2 3.5 4.7"/>',
+    cloud: '<path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.6 1.6 3.7 3.7 0 0 1-.5 7.4z"/>',
+    user: '<circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/>',
   };
   const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || ''}</svg>`;
 
@@ -116,7 +120,7 @@
 
   // ================= Datos =================
   function blank() {
-    return { version: 1, tasks: [], projects: [], areas: [], headings: [], tags: [], settings: { theme: 'auto', evening: true, badge: true } };
+    return { version: 1, tasks: [], projects: [], areas: [], headings: [], tags: [], shared: [], settings: { theme: 'auto', evening: true, badge: true } };
   }
   function newTaskObj() {
     return { id: uid(), title: '', notes: '', start: 'inbox', when: null, evening: false, deadline: null, reminder: null, reminded: false, repeat: null, tags: [], checklist: [], projectId: null, areaId: null, headingId: null, status: 'open', completedAt: null, createdAt: Date.now(), order: Date.now(), trashed: false, spawnedId: null, kind: 'task', requires: [] };
@@ -213,11 +217,12 @@
   const ui = { tagFilter: null, selected: new Set(), selecting: false, showDone: false, mapToggled: new Set(), mapShowDone: true, qaText: '', qaFocus: false };
   const modals = [];
   let saveTimer;
-  function save() {
+  function save(clean) {
+    if (clean !== true) db.dirty = true;
     const json = JSON.stringify(db);
     try { localStorage.setItem(STORE_KEY, json); } catch (e) { /* almacenamiento lleno o bloqueado */ }
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { post({ type: 'save', json }); syncDevice(); }, 400);
+    saveTimer = setTimeout(() => { post({ type: 'save', json }); syncDevice(); if (db.dirty) cloudSoon(); }, 400);
   }
 
   // ---- Deshacer ----
@@ -534,7 +539,7 @@
         const progHTML = `<div class="proj-prog" style="--c:${projColor(p)}"><div class="pbar"><span style="width:${pct}%"></span></div><span>${prog.total ? `${prog.done} de ${prog.total} completadas` : 'Sin tareas todavía'}</span></div>`;
         return {
           title: p.title, editable: 'project', placeholder: 'Nuevo proyecto', iconHTML: p.emoji ? `<span class="vh-emo">${p.emoji}</span>` : pie(p, 'big'), color: 'project',
-          crumb: a ? areaLink(a) : '', actions: segToggle('list', p.id),
+          crumb: a ? areaLink(a) : '', actions: segToggle('list', p.id) + `<button class="icon-btn ${p.shared ? 'is-shared' : ''}" data-a="share" aria-label="Compartir" title="Compartir">${icon(p.shared ? 'users' : 'share')}</button>`,
           sub: `${banner}${progHTML}<textarea class="vh-notes" data-edit="project-notes" rows="1" placeholder="Notas">${esc(p.notes)}</textarea>${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}`,
           ctx: { showWhen: true }, groups, footer,
           empty: heads.length ? null : 'Este proyecto aún no tiene tareas. Pulsa + para añadir la primera.',
@@ -640,6 +645,7 @@
     h += `<div class="nav-sec">${item('today', 'Hoy', 'today', tItems.length, urgent ? 'urgent' : '')}${item('upcoming', 'Próximo', 'upcoming')}${item('anytime', 'Cuando sea', 'anytime')}${item('someday', 'Algún día', 'someday')}</div>`;
     h += `<div class="nav-sec">${item('map', 'Mapa mental', 'map')}</div>`;
     h += `<div class="nav-sec">${item('logbook', 'Registro', 'logbook')}${item('trash', 'Papelera', 'trash')}</div>`;
+    if (db.shared.length) h += `<div class="nav-sec area"><div class="nav-item area-item nav-label"><span class="ni-ic c-map">${icon('users')}</span><span class="ni-name">Compartidos conmigo</span></div>${db.shared.map(sp => { const st = sharedStats(sp); return `<a class="nav-item proj ${cur === 'shared/' + sp.id ? 'active' : ''}" href="#/shared/${sp.id}"><span class="ni-ic c-project">${(sp.data && sp.data.emoji) || pieSVG(st.total ? st.done / st.total : 0, '', sharedColor(sp))}</span><span class="ni-name">${esc((sp.data && sp.data.title) || sp.title || 'Proyecto')}</span>${st.total - st.done ? `<span class="ni-n">${st.total - st.done}</span>` : ''}</a>`; }).join('')}</div>`;
     const loose = looseProjects();
     if (loose.length) h += `<div class="nav-sec">${loose.map(pItem).join('')}</div>`;
     sortedAreas().forEach(a => {
@@ -667,6 +673,8 @@
     document.body.dataset.view = r.view;
     if (r.view === 'home') { main.innerHTML = `<div class="view home">${homeHTML()}</div>`; main.scrollTop = st; return; }
     if (r.view === 'map') { renderMap(r); return; }
+    if (r.view === 'join') { renderJoin(r); return; }
+    if (r.view === 'shared') { renderShared(r); return; }
     const v = buildView(r);
     if (!v) { location.replace(isMobile() ? '#/' : '#/today'); return; }
     // Etiquetas presentes en la vista
@@ -1060,6 +1068,7 @@
   function dupProject(p) {
     snapshot();
     const np = Object.assign(JSON.parse(JSON.stringify(p)), { id: uid(), title: (p.title || 'Proyecto') + ' (copia)', order: p.order + 0.001, createdAt: Date.now(), status: 'open', completedAt: null, trashed: false });
+    delete np.shared;
     db.projects.push(np);
     const hmap = {};
     db.headings.filter(h => h.projectId === p.id).forEach(h => { const nh = Object.assign({}, h, { id: uid(), projectId: np.id }); hmap[h.id] = nh.id; db.headings.push(nh); });
@@ -1136,6 +1145,7 @@
           ? { label: 'Completar proyecto', icon: 'logbook', fn: () => completeProject(p) }
           : { label: 'Reabrir proyecto', icon: 'restore', fn: () => act('Proyecto reabierto', () => { p.status = 'open'; p.completedAt = null; }) });
         items.push(
+          { label: p.shared ? 'Compartido: enlace y participantes…' : 'Compartir con un enlace…', icon: 'share', fn: () => shareProject(p) },
           { label: 'Ver como mapa mental', icon: 'map', fn: () => { location.hash = '#/map/' + p.id; } },
           { label: 'Color e icono…', icon: 'palette', fn: () => { snapshot(); pickStyle(p, true, () => { save(); render(); }); } },
           { label: 'Cuándo…', icon: 'today', fn: () => pickWhen(p, w => act(null, () => setWhen(p, w)), { evening: false }) },
@@ -1366,6 +1376,7 @@
     const s = db.settings;
     const m = openModal(`<div class="settings">
       <div class="m-head"><h2>Ajustes</h2><button class="icon-btn" data-x aria-label="Cerrar">${icon('close')}</button></div>
+      <section><h3>Cuenta y nube</h3><div class="acct"></div></section>
       <section><h3>Apariencia</h3><div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, l]) => `<button data-theme="${v}" class="${s.theme === v ? 'on' : ''}">${l}</button>`).join('')}</div></section>
       <section><h3>General</h3>
         <label class="sw-row"><span>Mostrar «Esta noche» en Hoy</span><input type="checkbox" class="sw" data-set="evening" ${s.evening ? 'checked' : ''}></label>
@@ -1375,22 +1386,24 @@
       </section>
       <section><h3>Etiquetas</h3><div class="tag-admin"></div>
         <div class="tp-new"><input placeholder="Nueva etiqueta…" aria-label="Nueva etiqueta"><button class="btn sm" data-s="addtag">Añadir</button></div></section>
-      <section><h3>Datos</h3><p class="hint">Tus tareas se guardan solo en este dispositivo. Exporta una copia de seguridad para guardarla o pasarla a otro dispositivo.</p>
+      <section><h3>Datos</h3><p class="hint">${me() ? 'Tus tareas se guardan en este dispositivo y se sincronizan con tu cuenta.' : 'Tus tareas se guardan solo en este dispositivo.'} Exporta una copia de seguridad para guardarla o pasarla a otro dispositivo.</p>
         <div class="btns"><button class="btn" data-s="export">Exportar copia</button><label class="btn">Importar copia<input type="file" accept=".json,application/json" hidden></label><button class="btn danger" data-s="reset">Borrar todo</button></div></section>
       <section class="desk-only"><h3>Atajos de teclado</h3><dl class="keys">
         <dt>N</dt><dd>Nueva tarea en la lista actual</dd><dt>I</dt><dd>Nueva tarea en la bandeja</dd>
         <dt>/ o Ctrl K</dt><dd>Búsqueda rápida</dd><dt>Alt 1…7</dt><dd>Ir a Bandeja, Hoy, Próximo…</dd>
         <dt>Ctrl clic</dt><dd>Seleccionar varias tareas</dd><dt>Supr</dt><dd>Eliminar las seleccionadas</dd>
         <dt>Ctrl Z</dt><dd>Deshacer</dd><dt>Esc</dt><dd>Cerrar / quitar selección</dd></dl></section>
-      <p class="about">Sereno 1.0 · Tus datos no salen de este dispositivo.</p>
+      <p class="about">Sereno 1.1 · ${me() ? 'Sincronizado con tu cuenta.' : 'Tus datos no salen de este dispositivo.'}</p>
     </div>`, 'sheet settingsm');
     const el = m.el;
     const drawTags = () => {
       $('.tag-admin', el).innerHTML = db.tags.slice().sort((a, b) => a.title.localeCompare(b.title)).map(g => `<div class="ta-i" data-tid="${g.id}">${icon('tag')}<input value="${esc(g.title)}" aria-label="Nombre de la etiqueta"><button class="icon-btn sm" data-deltag aria-label="Eliminar etiqueta">${icon('trash')}</button></div>`).join('') || '<p class="hint">No hay etiquetas.</p>';
     };
     drawTags();
+    const drawAcct = () => { $('.acct', el).innerHTML = acctHTML(); };
+    drawAcct();
     el.addEventListener('click', async e => {
-      const th = e.target.closest('[data-theme]');
+      const th = e.target.closest('button[data-theme]');
       if (th) { s.theme = th.dataset.theme; $$('[data-theme]', el).forEach(b => b.classList.toggle('on', b === th)); save(); applyTheme(); return; }
       const del = e.target.closest('[data-deltag]');
       if (del) {
@@ -1412,6 +1425,10 @@
         if (v && !db.tags.some(g => norm(g.title) === norm(v))) { db.tags.push({ id: uid(), title: v }); save(); render(); }
         inp.value = ''; drawTags();
       } else if (k === 'help') { m.close(); openHelp(); }
+      else if (k === 'login') { m.close(); openLogin(); }
+      else if (k === 'logout') { await logout(); drawAcct(); }
+      else if (k === 'syncnow') { b.disabled = true; await cloudSync({ manual: true }); await refreshShared(); b.disabled = false; drawAcct(); toast('Sincronizado'); }
+      else if (k === 'rename') { const v = $('.acct input', el).value.trim(); if (v) { await setName(v); drawAcct(); toast('Nombre guardado'); } }
       else if (k === 'export') exportData();
       else if (k === 'reset') {
         const ok = await ask('¿Borrar todos los datos?', 'Se eliminarán todas las tareas, proyectos, áreas y etiquetas de este dispositivo.', [{ label: 'Borrar todo', value: true, cls: 'danger' }, { label: 'Cancelar', value: false }]);
@@ -1901,6 +1918,424 @@
     openMenu(anchor, items);
   }
 
+  // ================= Nube: cuentas, sincronización y proyectos compartidos =================
+  const CFG = window.SERENO_CLOUD || {};
+  const cloudOn = () => !!(CFG.url && CFG.key);
+  const AUTH_KEY = 'sereno.auth';
+  let auth = null;
+  try { auth = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) { auth = null; }
+  function setAuth(a) {
+    auth = a;
+    try { if (a) localStorage.setItem(AUTH_KEY, JSON.stringify(a)); else localStorage.removeItem(AUTH_KEY); } catch (e) { /* sin almacenamiento */ }
+  }
+  const me = () => (cloudOn() && auth && auth.user) || null;
+  const hashStr = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h.toString(36); };
+  const newCode = () => { const a = new Uint8Array(14); crypto.getRandomValues(a); return Array.from(a, b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); };
+  const shareBase = () => (native || !/^https?:$/.test(location.protocol)) ? (CFG.site || '') : location.origin + location.pathname;
+  const shareLink = code => shareBase() + '#/join/' + code;
+  const sessionOf = (s, prev) => ({
+    access_token: s.access_token, refresh_token: s.refresh_token,
+    expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600),
+    user: { id: s.user.id, email: s.user.email, name: (prev && prev.user && prev.user.name) || '' },
+  });
+
+  async function sb(path, opt = {}) {
+    if (!cloudOn()) throw new Error('La nube no está configurada');
+    const h = { apikey: CFG.key, 'Content-Type': 'application/json' };
+    if (opt.prefer) h.Prefer = opt.prefer;
+    if (opt.auth !== false && auth) { await freshAuth(); if (auth) h.Authorization = 'Bearer ' + auth.access_token; }
+    let res;
+    try { res = await fetch(CFG.url.replace(/\/+$/, '') + path, { method: opt.method || 'GET', headers: h, body: opt.body === undefined ? undefined : JSON.stringify(opt.body) }); }
+    catch (e) { throw new Error('Sin conexión'); }
+    const txt = await res.text(); let data = null;
+    try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+    if (!res.ok) {
+      if (res.status === 401 && opt.auth !== false && auth && !opt.retried) { auth.expires_at = 0; return sb(path, Object.assign({}, opt, { retried: true })); }
+      const err = new Error(cloudErr(data, res.status)); err.status = res.status; throw err;
+    }
+    return data;
+  }
+  function cloudErr(d, status) {
+    const raw = (d && (d.msg || d.message || d.error_description || d.error)) || '';
+    if (/token.*(expired|invalid)|otp.*(expired|invalid)/i.test(raw)) return 'El código no es correcto o ha caducado';
+    if (/rate limit|security purposes/i.test(raw)) return 'Espera un minuto antes de pedir otro código';
+    if (/invalid.*email|email.*invalid/i.test(raw)) return 'Ese correo no parece válido';
+    return raw || ('Error ' + status);
+  }
+  let refreshing = null;
+  function freshAuth() {
+    if (!auth || auth.expires_at * 1000 - Date.now() > 60000) return Promise.resolve();
+    if (!refreshing) {
+      refreshing = sb('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: auth.refresh_token } })
+        .then(s => setAuth(sessionOf(s, auth)))
+        .catch(e => { if (e.status && e.status < 500) { setAuth(null); db.shared = []; save(true); render(); toast('Tu sesión ha caducado. Vuelve a iniciar sesión.'); } })
+        .finally(() => { refreshing = null; });
+    }
+    return refreshing;
+  }
+  async function setName(name) {
+    if (!me()) return;
+    const rows = await sb('/rest/v1/profiles?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=representation', body: { id: me().id, email: me().email, name } });
+    auth.user.name = (rows && rows[0] && rows[0].name) || name; setAuth(auth);
+  }
+  async function logout() {
+    try { await sb('/auth/v1/logout', { method: 'POST' }); } catch (e) { /* da igual */ }
+    setAuth(null); db.shared = []; db.syncedAt = null; save(true); render();
+    toast('Sesión cerrada. Tus tareas siguen en este dispositivo.');
+  }
+  function acctHTML() {
+    if (!cloudOn()) return `<p class="hint">${icon('cloud')} La nube todavía no está conectada. Cuando lo esté podrás iniciar sesión, sincronizar tus dispositivos y compartir proyectos con un enlace.</p>`;
+    const u = me();
+    if (!u) return `<p class="hint">Inicia sesión con tu correo para sincronizar el iPhone y la web, y para compartir proyectos con un enlace.</p><button class="btn primary wide" data-s="login">${icon('user')}Iniciar sesión</button>`;
+    return `<div class="acct-me"><span class="avatar">${esc((u.name || u.email).charAt(0).toUpperCase())}</span><div><b>${esc(u.name || 'Sin nombre')}</b><small>${esc(u.email)}</small></div></div>
+      <div class="tp-new"><input value="${esc(u.name)}" placeholder="Tu nombre visible" aria-label="Tu nombre"><button class="btn sm" data-s="rename">Guardar</button></div>
+      <p class="hint">${db.syncedAt ? 'Última sincronización: ' + new Date(db.syncedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : 'Aún no se ha sincronizado.'}</p>
+      <div class="btns"><button class="btn" data-s="syncnow">${icon('restore')}Sincronizar ahora</button><button class="btn" data-s="logout">Cerrar sesión</button></div>`;
+  }
+
+  // ---- Inicio de sesión con código por correo (sin contraseña) ----
+  function openLogin(after) {
+    if (!cloudOn()) { toast('La nube todavía no está conectada'); return; }
+    const m = openModal(`<div class="login"><div class="m-head"><h3>Inicia sesión</h3><button class="icon-btn" data-x aria-label="Cerrar">${icon('close')}</button></div>
+      <form class="lg-s1"><p class="hint">Te enviaremos un código a tu correo. No necesitas contraseña.</p>
+        <input class="field" name="name" placeholder="Tu nombre (lo verán quienes compartan contigo)" autocomplete="name" enterkeyhint="next">
+        <input class="field" name="email" type="email" placeholder="tu@correo.com" autocomplete="email" inputmode="email" required enterkeyhint="send">
+        <button class="btn primary wide" type="submit">Enviarme el código</button></form>
+      <form class="lg-s2" hidden><p class="hint">Escribe el código que hemos enviado a <b class="lg-mail"></b>. Si no lo ves, mira en la carpeta de spam.</p>
+        <input class="field lg-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Código" required enterkeyhint="go">
+        <button class="btn primary wide" type="submit">Entrar</button><button class="btn wide" type="button" data-back>Usar otro correo</button></form>
+      <p class="lg-err" hidden></p></div>`, 'askm loginm');
+    const el = m.el, s1 = $('.lg-s1', el), s2 = $('.lg-s2', el), err = $('.lg-err', el);
+    const fail = msg => { err.textContent = msg; err.hidden = !msg; };
+    const busy = (f, on) => { const b = $('[type=submit]', f); b.disabled = on; b.classList.toggle('busy', on); };
+    let email = '', name = '';
+    setTimeout(() => s1.name.focus(), 250);
+    s1.addEventListener('submit', async e => {
+      e.preventDefault(); fail('');
+      email = s1.email.value.trim().toLowerCase(); name = s1.name.value.trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { fail('Escribe un correo válido'); return; }
+      busy(s1, true);
+      try {
+        await sb('/auth/v1/otp', { method: 'POST', auth: false, body: { email, create_user: true } });
+        $('.lg-mail', el).textContent = email; s1.hidden = true; s2.hidden = false; s2.code.focus();
+      } catch (ex) { fail(ex.message); }
+      busy(s1, false);
+    });
+    $('[data-back]', s2).onclick = () => { s2.hidden = true; s1.hidden = false; fail(''); };
+    s2.addEventListener('submit', async e => {
+      e.preventDefault(); fail('');
+      const token = s2.code.value.replace(/\D/g, '');
+      if (token.length < 6) { fail('El código tiene al menos 6 cifras'); return; }
+      busy(s2, true);
+      try {
+        const s = await sb('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'email', email, token } });
+        setAuth(sessionOf(s));
+        try {
+          const body = { id: s.user.id, email: s.user.email }; if (name) body.name = name;
+          const rows = await sb('/rest/v1/profiles?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=representation', body });
+          auth.user.name = (rows && rows[0] && rows[0].name) || name || ''; setAuth(auth);
+        } catch (ex) { /* el perfil es opcional */ }
+        m.close(); toast('¡Hola' + (me().name ? ', ' + me().name : '') + '! Sesión iniciada');
+        await cloudSync({ first: true }); await refreshShared(); render();
+        if (after) after();
+      } catch (ex) { fail(ex.message); busy(s2, false); }
+    });
+  }
+
+  // ---- Sincronización personal (última versión gana; pregunta si hay conflicto) ----
+  let syncBusy = false;
+  const cloudSoon = debounce(() => { cloudSync(); }, 2500);
+  async function cloudSync(opt = {}) {
+    if (!me() || syncBusy) return;
+    syncBusy = true;
+    try {
+      const rows = await sb(`/rest/v1/user_data?select=updated_at&user_id=eq.${me().id}`);
+      const remoteAt = rows[0] && rows[0].updated_at;
+      const remoteChanged = !!remoteAt && remoteAt !== db.syncedAt;
+      if (remoteChanged && (!db.syncedAt || db.dirty)) {
+        const useCloud = await ask(db.syncedAt ? 'Hay cambios en otro dispositivo' : 'Ya tienes datos en tu cuenta',
+          db.syncedAt ? 'Has cambiado cosas aquí y en otro dispositivo a la vez. ¿Qué versión quieres conservar?' : '¿Quieres usar las tareas guardadas en tu cuenta o subir las de este dispositivo?',
+          [{ label: 'Usar las de mi cuenta', value: true, cls: 'primary' }, { label: 'Usar las de este dispositivo', value: false }]);
+        if (useCloud === true) await pullPersonal(); else if (useCloud === false) await pushPersonal();
+      } else if (remoteChanged) await pullPersonal();
+      else if (db.dirty || !remoteAt) await pushPersonal();
+      await pushShared();
+      await flushProgress();
+    } catch (e) { if (opt.manual) toast('No se pudo sincronizar: ' + e.message); }
+    finally { syncBusy = false; }
+  }
+  async function pullPersonal() {
+    const rows = await sb(`/rest/v1/user_data?select=data,updated_at&user_id=eq.${me().id}`);
+    if (!rows[0]) return;
+    const keepShared = db.shared;
+    db = sanitize(rows[0].data);
+    if (!db.shared.length) db.shared = keepShared;
+    db.syncedAt = rows[0].updated_at; db.dirty = false;
+    save(true); applyTheme(); render();
+    toast('Tareas actualizadas desde tu cuenta');
+  }
+  async function pushPersonal() {
+    const at = new Date().toISOString();
+    const prevAt = db.syncedAt;
+    db.syncedAt = at; db.dirty = false;
+    try {
+      const rows = await sb('/rest/v1/user_data?on_conflict=user_id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=representation', body: { user_id: me().id, data: db, updated_at: at } });
+      if (rows && rows[0]) db.syncedAt = rows[0].updated_at;
+      save(true);
+    } catch (e) { db.syncedAt = prevAt; db.dirty = true; throw e; }
+  }
+
+  // ---- Compartir un proyecto (el dueño mantiene la estructura) ----
+  function projSnapshot(p) {
+    const tasks = db.tasks.filter(t => t.projectId === p.id && !t.trashed && t.status !== 'canceled').sort(byOrder);
+    const ids = new Set(tasks.map(t => t.id));
+    return {
+      title: p.title || 'Proyecto', emoji: p.emoji || '', color: p.color || '', notes: p.notes || '',
+      headings: db.headings.filter(h => h.projectId === p.id).sort(byOrder).map(h => ({ id: h.id, title: h.title })),
+      tasks: tasks.map(t => ({ id: t.id, title: t.title, notes: t.notes || '', kind: t.kind || 'task', headingId: t.headingId || null, deadline: t.deadline || null, requires: (t.requires || []).filter(x => ids.has(x)), checklist: t.checklist.map(c => ({ id: c.id, title: c.title })) })),
+    };
+  }
+  async function pushShared() {
+    if (!me()) return;
+    for (const p of db.projects.filter(x => x.shared && x.shared.owner === me().id)) {
+      const snap = projSnapshot(p); const h = hashStr(JSON.stringify(snap));
+      if (p.shared.hash === h) continue;
+      try {
+        await sb(`/rest/v1/shared_projects?id=eq.${p.shared.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { title: snap.title, data: snap, updated_at: new Date().toISOString() } });
+        p.shared.hash = h; save(true);
+      } catch (e) { /* se reintenta en la próxima sincronización */ }
+    }
+  }
+  async function shareProject(p) {
+    if (!cloudOn()) { toast('Para compartir hay que conectar la nube primero'); return; }
+    if (!me()) { openLogin(() => shareProject(p)); return; }
+    if (!p.shared || p.shared.owner !== me().id) {
+      try {
+        const snap = projSnapshot(p); const code = newCode();
+        const rows = await sb('/rest/v1/shared_projects', { method: 'POST', prefer: 'return=representation', body: { code, title: snap.title, data: snap } });
+        await sb('/rest/v1/members', { method: 'POST', prefer: 'return=minimal', body: { project_id: rows[0].id, role: 'owner' } });
+        p.shared = { id: rows[0].id, code, owner: me().id, hash: hashStr(JSON.stringify(snap)) };
+        save(); render();
+      } catch (e) { toast('No se pudo compartir: ' + e.message); return; }
+    }
+    openShareSheet(p);
+  }
+  function openShareSheet(p) {
+    const link = shareLink(p.shared.code);
+    const m = openModal(`<div class="settings share"><div class="m-head"><h2>Compartir</h2><button class="icon-btn" data-x aria-label="Cerrar">${icon('close')}</button></div>
+      <p class="hint">Quien abra este enlace entra con <b>su propia cuenta</b>: verá los objetivos, requisitos y tareas de «${esc(ptitle(p))}» y marcará <b>su propio avance</b>. Solo tú puedes cambiar el proyecto.</p>
+      <div class="share-link"><input class="field" readonly value="${esc(link)}" aria-label="Enlace para compartir"><button class="btn primary" data-sh="copy">Copiar</button></div>
+      ${navigator.share ? `<button class="btn wide" data-sh="send">${icon('share')}Enviar el enlace…</button>` : ''}
+      <section><h3>Participantes</h3><div class="parts"><p class="hint">Cargando…</p></div></section>
+      <button class="btn danger wide" data-sh="stop">Dejar de compartir</button></div>`, 'sheet');
+    const el = m.el;
+    const draw = async () => {
+      const box = $('.parts', el);
+      try {
+        const sid = p.shared.id;
+        const [mem, prog] = await Promise.all([
+          sb(`/rest/v1/members?select=user_id,role,joined_at&project_id=eq.${sid}&order=joined_at`),
+          sb(`/rest/v1/progress?select=user_id,item&done=eq.true&project_id=eq.${sid}`),
+        ]);
+        const ids = mem.map(x => x.user_id);
+        const profs = ids.length ? await sb(`/rest/v1/profiles?select=id,name,email&id=in.(${ids.join(',')})`) : [];
+        const taskIds = new Set(projSnapshot(p).tasks.map(t => t.id)); const total = taskIds.size;
+        const mine = db.tasks.filter(t => taskIds.has(t.id) && t.status === 'done').length;
+        box.innerHTML = mem.map(x => {
+          const pr = profs.find(y => y.id === x.user_id) || {};
+          const isMe = x.user_id === me().id;
+          const done = isMe ? mine : prog.filter(y => y.user_id === x.user_id && taskIds.has(y.item)).length;
+          const pct = total ? Math.round(done / total * 100) : 0;
+          const nm = isMe ? 'Tú' : (pr.name || pr.email || 'Participante');
+          return `<div class="part"><span class="avatar">${esc((isMe ? (me().name || me().email) : nm).charAt(0).toUpperCase())}</span><div class="part-b"><div class="part-t"><b>${esc(nm)}</b>${x.role === 'owner' ? '<small>dueño</small>' : (pr.name && pr.email ? `<small>${esc(pr.email)}</small>` : '')}</div><div class="pbar"><span style="width:${pct}%"></span></div><small>${done} de ${total} · ${pct}%</small></div>${isMe ? '' : `<button class="icon-btn sm" data-kick="${x.user_id}" aria-label="Quitar a ${esc(nm)}" title="Quitar del proyecto">${icon('close')}</button>`}</div>`;
+        }).join('') + (mem.length < 2 ? '<p class="hint">Todavía no se ha unido nadie. Envía el enlace para invitar.</p>' : '');
+      } catch (e) { box.innerHTML = `<p class="hint">No se pudieron cargar los participantes (${esc(e.message)}).</p>`; }
+    };
+    draw();
+    el.addEventListener('click', async e => {
+      const kick = e.target.closest('[data-kick]');
+      if (kick) {
+        const ok = await ask('¿Quitar a esta persona?', 'Dejará de ver el proyecto y se borrará su avance.', [{ label: 'Quitar', value: true, cls: 'danger' }, { label: 'Cancelar', value: false }]);
+        if (ok) { try { await sb(`/rest/v1/members?project_id=eq.${p.shared.id}&user_id=eq.${kick.dataset.kick}`, { method: 'DELETE' }); draw(); } catch (ex) { toast(ex.message); } }
+        return;
+      }
+      const b = e.target.closest('[data-sh]'); if (!b) return;
+      if (b.dataset.sh === 'copy') {
+        const inp = $('.share-link input', el);
+        try { await navigator.clipboard.writeText(link); } catch (ex) { inp.select(); try { document.execCommand('copy'); } catch (ex2) { /* nada */ } }
+        toast('Enlace copiado');
+      } else if (b.dataset.sh === 'send') {
+        try { await navigator.share({ title: ptitle(p), text: `Únete a «${p.title}» en Sereno`, url: link }); } catch (ex) { /* cancelado */ }
+      } else if (b.dataset.sh === 'stop') {
+        const ok = await ask('¿Dejar de compartir?', 'El enlace dejará de funcionar y los participantes perderán el acceso y su avance. Tu proyecto no cambia.', [{ label: 'Dejar de compartir', value: true, cls: 'danger' }, { label: 'Cancelar', value: false }]);
+        if (!ok) return;
+        try { await sb(`/rest/v1/shared_projects?id=eq.${p.shared.id}`, { method: 'DELETE' }); delete p.shared; save(); m.close(); render(); toast('Ya no se comparte'); }
+        catch (ex) { toast('No se pudo: ' + ex.message); }
+      }
+    });
+  }
+
+  // ---- Unirse con un enlace y avanzar como participante ----
+  async function joinProject(code) {
+    if (!code) return;
+    try {
+      const pid = await sb('/rest/v1/rpc/join_project', { method: 'POST', body: { invite: code } });
+      const own = db.projects.find(p => p.shared && p.shared.id === pid);
+      if (own) { location.replace('#/project/' + own.id); toast('Este proyecto es tuyo'); return; }
+      await refreshShared(pid);
+      location.replace('#/shared/' + pid);
+      toast('¡Te has unido al proyecto!');
+    } catch (e) { toast('No se pudo unir: ' + e.message); }
+  }
+  async function refreshShared(onlyId) {
+    if (!me()) return;
+    try {
+      const uidq = me().id;
+      const mem = await sb(`/rest/v1/members?select=project_id&role=eq.member&user_id=eq.${uidq}` + (onlyId ? `&project_id=eq.${onlyId}` : ''));
+      const ids = mem.map(x => x.project_id);
+      const gone = db.shared.filter(s => (!onlyId || s.id === onlyId) && !ids.includes(s.id));
+      if (gone.length) {
+        db.shared = db.shared.filter(s => !gone.includes(s));
+        toast(gone.length === 1 ? `«${gone[0].title || 'Un proyecto'}» ya no se comparte contigo` : 'Algunos proyectos ya no se comparten contigo');
+      }
+      if (ids.length) {
+        const inq = `in.(${ids.join(',')})`;
+        const [projs, prog] = await Promise.all([
+          sb(`/rest/v1/shared_projects?select=id,owner_id,title,data,updated_at&id=${inq}`),
+          sb(`/rest/v1/progress?select=project_id,item&done=eq.true&user_id=eq.${uidq}&project_id=${inq}`),
+        ]);
+        const owners = [...new Set(projs.map(x => x.owner_id))];
+        const profs = owners.length ? await sb(`/rest/v1/profiles?select=id,name,email&id=in.(${owners.join(',')})`).catch(() => []) : [];
+        projs.forEach(sp => {
+          let s = db.shared.find(x => x.id === sp.id);
+          if (!s) { s = { id: sp.id, progress: {}, pending: {} }; db.shared.push(s); }
+          const o = profs.find(x => x.id === sp.owner_id);
+          Object.assign(s, { title: sp.title, data: sp.data, owner: o ? (o.name || o.email) : '', updatedAt: sp.updated_at });
+          const pr = {};
+          prog.filter(x => x.project_id === sp.id).forEach(x => { pr[x.item] = true; });
+          Object.entries(s.pending || {}).forEach(([k, v]) => { if (v) pr[k] = true; else delete pr[k]; });
+          s.progress = pr;
+        });
+      }
+      save(true);
+      renderWhenIdle();
+    } catch (e) { /* sin conexión: se usa la copia guardada */ }
+  }
+  async function flushProgress() {
+    if (!me()) return;
+    let changed = false;
+    for (const s of db.shared) {
+      for (const [item, done] of Object.entries(s.pending || {})) {
+        try {
+          if (done) await sb('/rest/v1/progress?on_conflict=project_id,user_id,item', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { project_id: s.id, user_id: me().id, item, done: true, updated_at: new Date().toISOString() } });
+          else await sb(`/rest/v1/progress?project_id=eq.${s.id}&user_id=eq.${me().id}&item=eq.${encodeURIComponent(item)}`, { method: 'DELETE', prefer: 'return=minimal' });
+          if (s.pending[item] === done) delete s.pending[item];
+          changed = true;
+        } catch (e) {
+          if (e.status >= 400 && e.status < 500) { delete s.pending[item]; changed = true; } else { if (changed) save(true); return; }
+        }
+      }
+    }
+    if (changed) save(true);
+  }
+  function renderWhenIdle() {
+    if (!modals.length) { render(); return; }
+    const m = modals[modals.length - 1];
+    if (m.idleHooked) return;
+    m.idleHooked = true; const prev = m.onClose;
+    m.onClose = () => { if (prev) prev(); render(); };
+  }
+  const flushSoon = debounce(() => { flushProgress(); }, 600);
+  const sharedColor = s => PAL[(s.data && s.data.color) || ''] || 'var(--c-project)';
+  function sharedStats(s) {
+    const ts = (s.data && s.data.tasks) || [];
+    const done = ts.filter(t => s.progress && s.progress[t.id]).length;
+    return { done, total: ts.length };
+  }
+  function setProgress(s, item, done) {
+    const before = sharedStats(s);
+    if (done) s.progress[item] = true; else delete s.progress[item];
+    s.pending = s.pending || {}; s.pending[item] = done;
+    save(true); render(); flushSoon();
+    const after = sharedStats(s);
+    if (done && !item.includes(':')) post({ type: 'haptic' });
+    if (after.total && after.done === after.total && before.done < before.total) { celebrate(); toast('¡Has completado todo el proyecto! 🎉'); }
+  }
+  function renderJoin(r) {
+    const main = $('#main');
+    main.innerHTML = `<div class="view v-join"><div class="join-card"><span class="join-ic">${icon('users')}</span><h1>Te han invitado a un proyecto</h1>
+      <p>Únete con tu cuenta para ver sus objetivos, requisitos y tareas, y llevar <b>tu propio avance</b>.</p><div class="join-act"></div></div></div>`;
+    const box = $('.join-act', main);
+    if (!cloudOn()) { box.innerHTML = '<p class="hint">Esta copia de Sereno no está conectada a la nube, así que no puede abrir invitaciones.</p>'; return; }
+    if (!me()) { box.innerHTML = `<button class="btn primary wide" data-a="login">${icon('user')}Iniciar sesión para unirme</button><p class="hint">Solo necesitas tu correo: te enviaremos un código.</p>`; return; }
+    box.innerHTML = `<button class="btn primary wide" data-join>Unirme como ${esc(me().name || me().email)}</button><a class="btn wide" href="#/">Ahora no</a>`;
+    $('[data-join]', box).onclick = e => { e.currentTarget.disabled = true; joinProject(r.id); };
+  }
+  function renderShared(r) {
+    const main = $('#main');
+    const s = db.shared.find(x => x.id === r.id);
+    if (!s || !s.data) {
+      if (me()) { main.innerHTML = `<div class="view"><p class="hint" style="padding:40px 0;text-align:center">Cargando proyecto…</p></div>`; refreshShared(r.id).then(() => { if (!db.shared.some(x => x.id === r.id) && route().id === r.id) location.replace(isMobile() ? '#/' : '#/today'); }); }
+      else location.replace(isMobile() ? '#/' : '#/today');
+      return;
+    }
+    const d = s.data; const ts = d.tasks || [];
+    const color = sharedColor(s);
+    const isDone = id => !!s.progress[id];
+    const blockedBy = t => (t.requires || []).filter(id => ts.some(x => x.id === id) && !isDone(id)).map(id => ts.find(x => x.id === id).title);
+    const { done, total } = sharedStats(s); const pct = total ? Math.round(done / total * 100) : 0;
+    const row = t => {
+      const dn = isDone(t.id), bl = blockedBy(t);
+      const cl = t.checklist || [];
+      return `<div class="row sh-row ${dn ? 'is-done' : ''} ${bl.length ? 'blocked' : ''}">
+        <button class="cb k-${t.kind || 'task'} ${dn ? 'is-done' : ''}" data-sitem="${t.id}" aria-label="${dn ? 'Desmarcar' : 'Completar'}">${icon('check')}</button>
+        <div class="r-main"><div class="r-title">${esc(t.title || 'Sin título')}</div>
+          ${bl.length || t.deadline || cl.length ? `<div class="r-meta">${bl.length ? `<span class="m-kind lock" title="${esc('Antes: ' + bl.join(', '))}">${icon('lock')}Antes: ${esc(bl.join(', '))}</span>` : ''}${t.deadline ? deadlineBadge(t.deadline) : ''}${cl.length ? `<span class="m-i">${icon('list')}${cl.filter(c => isDone(t.id + ':' + c.id)).length}/${cl.length}</span>` : ''}</div>` : ''}
+          ${t.notes ? `<div class="sh-notes">${esc(t.notes)}</div>` : ''}
+          ${cl.length ? `<div class="sh-cl">${cl.map(c => { const k = t.id + ':' + c.id; return `<button class="sh-ci ${isDone(k) ? 'on' : ''}" data-sitem="${k}"><span class="sh-ck">${icon('check')}</span><span>${esc(c.title || 'Paso')}</span></button>`; }).join('')}</div>` : ''}
+        </div></div>`;
+    };
+    const sec = (title, ic, cls, items) => items.length ? `<section class="group sh-sec"><h3 class="sh-h ${cls}">${icon(ic)}${esc(title)}<small>${items.filter(t => isDone(t.id)).length}/${items.length}</small></h3>${items.map(row).join('')}</section>` : '';
+    const heads = d.headings || [];
+    const tasks = ts.filter(t => (t.kind || 'task') === 'task');
+    const loose = tasks.filter(t => !t.headingId || !heads.some(h => h.id === t.headingId));
+    main.innerHTML = `<div class="view v-shared" style="--c:${color}">
+      <div class="vh-top">${isMobile() ? `<button class="back" data-a="back">${icon('back')}<span>Listas</span></button>` : `<span class="crumb">${icon('users')}Compartido conmigo</span>`}
+        <div class="vh-acts"><button class="icon-btn" data-a="sharedmenu" aria-label="Opciones">${icon('more')}</button></div></div>
+      <header class="vh"><span class="vh-ic">${d.emoji ? `<span class="vh-emo">${d.emoji}</span>` : `<span style="color:${color}">${pieSVG(total ? done / total : 0, 'big', color)}</span>`}</span><h1 class="vh-title">${esc(d.title || 'Proyecto')}</h1></header>
+      <div class="today-card sh-card"><div class="tc-top"><span class="tc-hi">${pct === 100 ? '¡Completado! 🎉' : 'Tu avance'}</span><span class="tc-date">${s.owner ? 'Compartido por ' + esc(s.owner) : ''}</span></div>
+        <div class="pbar"><span style="width:${pct}%;--c:${color}"></span></div><div class="tc-msg">${done} de ${total} completadas · ${pct}%. Tu avance es solo tuyo: los demás no lo cambian.</div></div>
+      ${d.notes ? `<p class="sh-pnotes">${esc(d.notes)}</p>` : ''}
+      ${sec('Objetivos', 'target', 'k-goal', ts.filter(t => t.kind === 'goal'))}
+      ${sec('Requisitos', 'req', 'k-req', ts.filter(t => t.kind === 'req'))}
+      ${sec('Tareas', 'check', 'k-task', loose)}
+      ${heads.map(h => sec(h.title || 'Sección', 'heading', 'k-task', tasks.filter(t => t.headingId === h.id))).join('')}
+      ${!total ? `<div class="empty"><span>${icon('project')}</span><p>El proyecto todavía no tiene tareas.</p></div>` : ''}
+    </div>`;
+    $('.v-shared', main).addEventListener('click', e => {
+      const b = e.target.closest('[data-sitem]'); if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      const k = b.dataset.sitem; setProgress(s, k, !isDone(k));
+    });
+  }
+  function sharedMenu(anchor) {
+    const s = db.shared.find(x => x.id === route().id); if (!s) return;
+    openMenu(anchor, [
+      { label: 'Actualizar', icon: 'restore', fn: async () => { await flushProgress(); await refreshShared(s.id); toast('Actualizado'); } },
+      { label: 'Reiniciar mi avance', icon: 'logbook', fn: async () => {
+        const ok = await ask('¿Reiniciar tu avance?', 'Se desmarcarán todas tus tareas de este proyecto.', [{ label: 'Reiniciar', value: true, cls: 'danger' }, { label: 'Cancelar', value: false }]);
+        if (ok) { Object.keys(s.progress).forEach(k => { s.pending[k] = false; }); s.progress = {}; save(true); render(); flushProgress(); }
+      } },
+      '-',
+      { label: 'Salir del proyecto', icon: 'close', danger: true, fn: async () => {
+        const ok = await ask('¿Salir del proyecto?', 'Dejarás de verlo y se borrará tu avance. Podrás volver a unirte con el enlace.', [{ label: 'Salir', value: true, cls: 'danger' }, { label: 'Cancelar', value: false }]);
+        if (!ok) return;
+        try { await sb(`/rest/v1/members?project_id=eq.${s.id}&user_id=eq.${me().id}`, { method: 'DELETE' }); } catch (e) { toast('No se pudo: ' + e.message); return; }
+        db.shared = db.shared.filter(x => x !== s); save(true); location.hash = isMobile() ? '#/' : '#/today'; toast('Has salido del proyecto');
+      } },
+    ]);
+  }
+
   // ================= Eventos globales =================
   function newInContext() {
     const r = route();
@@ -1948,6 +2383,9 @@
       case 'help': openHelp(); break;
       case 'mapmenu': mapMenu(el); break;
       case 'mapback': location.hash = '#/map'; break;
+      case 'share': { const p = P(r.id); if (p) shareProject(p); break; }
+      case 'login': openLogin(() => { const q = route(); if (q.view === 'join') joinProject(q.id); else render(); }); break;
+      case 'sharedmenu': sharedMenu(el); break;
       default: break;
     }
   }
@@ -2016,7 +2454,7 @@
       if (todayKey() !== lastDay) { lastDay = todayKey(); render(); syncDevice(); }
     };
     setInterval(tick, 20000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (!modals.length) render(); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (!modals.length) render(); if (me()) cloudSync().then(() => refreshShared()); } });
     addEventListener('storage', e => { if (e.key === STORE_KEY && e.newValue) { db = sanitize(JSON.parse(e.newValue)); if (!modals.length) render(); } });
   }
 
@@ -2031,7 +2469,8 @@
     post({ type: 'save', json: JSON.stringify(db) });
     syncDevice();
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !native) navigator.serviceWorker.register('sw.js').catch(() => {});
-    if (!db.settings.seenHelp) { db.settings.seenHelp = true; save(); setTimeout(openHelp, 600); }
+    if (!db.settings.seenHelp && route().view !== 'join') { db.settings.seenHelp = true; save(); setTimeout(openHelp, 600); }
+    if (me()) setTimeout(() => { cloudSync().then(() => refreshShared()); }, 700);
   }
   init();
 })();

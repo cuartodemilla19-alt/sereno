@@ -623,3 +623,57 @@ body[data-view="map"] #main { overflow: hidden; }
   .ed-quick { padding-left: 0; }
   .seg.mini span { display: none; }
 }
+
+/* ===== Cuentas y proyectos compartidos ===== */
+.icon-btn.is-shared { color: var(--accent); }
+.avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--accent), var(--c-map)); }
+.acct-me { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.acct-me small { display: block; color: var(--muted); font-size: 13px; }
+.acct .btn .ic, .login .btn .ic, .join-act .btn .ic, .share .btn .ic { width: 17px; height: 17px; margin-right: 6px; vertical-align: -3px; }
+.acct .hint .ic { width: 16px; height: 16px; vertical-align: -3px; }
+.loginm { max-width: 400px; }
+.login form { display: flex; flex-direction: column; gap: 10px; }
+.login .field { width: 100%; }
+.lg-code { font-size: 24px !important; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+.lg-err { color: var(--danger, #e5484d); font-size: 14px; margin: 10px 0 0; }
+.btn.busy { opacity: .6; pointer-events: none; }
+.share-link { display: flex; gap: 8px; margin: 12px 0 10px; }
+.share-link .field { flex: 1; min-width: 0; font-size: 13px; }
+.share > .btn.wide { margin-bottom: 8px; }
+.parts { display: flex; flex-direction: column; gap: 12px; }
+.part { display: flex; align-items: center; gap: 12px; }
+.part-b { flex: 1; min-width: 0; }
+.part-t { display: flex; align-items: baseline; gap: 8px; }
+.part-t small, .part-b > small { color: var(--muted); font-size: 12px; }
+.part .pbar { margin: 5px 0 3px; height: 6px; }
+.nav-label { cursor: default; }
+.nav-label:hover { background: none; }
+/* Invitación */
+.v-join { display: grid; place-items: center; min-height: 80%; }
+.join-card { max-width: 420px; text-align: center; padding: 32px 24px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.join-ic { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, var(--accent), var(--c-map)); margin-bottom: 10px; }
+.join-ic .ic { width: 34px; height: 34px; }
+.join-card h1 { font-size: 22px; margin: 6px 0; }
+.join-card p { color: var(--muted); }
+.join-act { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+/* Vista del participante */
+.v-shared .crumb { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.v-shared .crumb .ic { width: 15px; height: 15px; }
+.sh-card { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, var(--card)), var(--card)); }
+.sh-pnotes { margin: 0 0 14px 42px; color: var(--muted); white-space: pre-wrap; }
+.sh-sec { margin-top: 18px; }
+.sh-h { display: flex; align-items: center; gap: 7px; font-size: 15px; margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.sh-h .ic { width: 17px; height: 17px; }
+.sh-h small { margin-left: auto; color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.sh-h.k-goal { color: var(--c-goal); } .sh-h.k-req { color: var(--c-req); }
+.sh-row { cursor: default; }
+.sh-row.is-done .r-title { color: var(--muted); text-decoration: line-through; }
+.sh-notes { font-size: 13.5px; color: var(--muted); margin-top: 3px; white-space: pre-wrap; }
+.sh-cl { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.sh-ci { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-radius: 8px; text-align: left; font-size: 14px; }
+.sh-ci:hover { background: var(--hover); }
+.sh-ck { width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid var(--faint); display: grid; place-items: center; color: transparent; flex: none; }
+.sh-ck .ic { width: 11px; height: 11px; stroke-width: 3; }
+.sh-ci.on .sh-ck { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sh-ci.on > span:last-child { color: var(--muted); text-decoration: line-through; }
+@media (max-width: 760px) { .sh-pnotes { margin-left: 0; } }

@@ -15,6 +15,10 @@ Los datos se guardan solo en el dispositivo.
 - `.github/workflows/pages.yml` — publica `web/` en GitHub Pages.
 - `tools/serve.js` — servidor local: `node tools/serve.js` y abre http://localhost:5173
 
+## Cuentas y proyectos compartidos
+
+Sereno puede iniciar sesión con correo, sincronizar dispositivos y compartir proyectos con un enlace (cada participante lleva su propio avance). Se activa conectando un proyecto gratuito de Supabase: sigue [docs/NUBE.md](docs/NUBE.md).
+
 ## Instalar en el iPhone
 
 ### Opción A: web app (sin Mac ni cuenta de desarrollador)
