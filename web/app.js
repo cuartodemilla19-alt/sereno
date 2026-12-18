@@ -1957,8 +1957,11 @@
   }
   function cloudErr(d, status) {
     const raw = (d && (d.msg || d.message || d.error_description || d.error)) || '';
-    if (/token.*(expired|invalid)|otp.*(expired|invalid)/i.test(raw)) return 'El código no es correcto o ha caducado';
-    if (/rate limit|security purposes/i.test(raw)) return 'Espera un minuto antes de pedir otro código';
+    if (/invalid login credentials/i.test(raw)) return 'Correo o contraseña incorrectos';
+    if (/already registered|already exists/i.test(raw)) return 'Ese correo ya tiene cuenta: pulsa «Ya tengo cuenta»';
+    if (/password.*(at least|short|weak)|weak.*password/i.test(raw)) return 'Elige una contraseña más segura (mínimo 6 caracteres)';
+    if (/signups? not allowed|signups.*disabled/i.test(raw)) return 'Ahora mismo no se pueden crear cuentas nuevas';
+    if (/rate limit|security purposes|too many/i.test(raw)) return 'Demasiados intentos: espera un minuto';
     if (/invalid.*email|email.*invalid/i.test(raw)) return 'Ese correo no parece válido';
     return raw || ('Error ' + status);
   }
@@ -1986,49 +1989,51 @@
   function acctHTML() {
     if (!cloudOn()) return `<p class="hint">${icon('cloud')} La nube todavía no está conectada. Cuando lo esté podrás iniciar sesión, sincronizar tus dispositivos y compartir proyectos con un enlace.</p>`;
     const u = me();
-    if (!u) return `<p class="hint">Inicia sesión con tu correo para sincronizar el iPhone y la web, y para compartir proyectos con un enlace.</p><button class="btn primary wide" data-s="login">${icon('user')}Iniciar sesión</button>`;
+    if (!u) return `<p class="hint">Crea una cuenta o entra con tu correo para sincronizar el iPhone y la web, y para compartir proyectos con un enlace.</p><button class="btn primary wide" data-s="login">${icon('user')}Crear cuenta o entrar</button>`;
     return `<div class="acct-me"><span class="avatar">${esc((u.name || u.email).charAt(0).toUpperCase())}</span><div><b>${esc(u.name || 'Sin nombre')}</b><small>${esc(u.email)}</small></div></div>
       <div class="tp-new"><input value="${esc(u.name)}" placeholder="Tu nombre visible" aria-label="Tu nombre"><button class="btn sm" data-s="rename">Guardar</button></div>
       <p class="hint">${db.syncedAt ? 'Última sincronización: ' + new Date(db.syncedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : 'Aún no se ha sincronizado.'}</p>
       <div class="btns"><button class="btn" data-s="syncnow">${icon('restore')}Sincronizar ahora</button><button class="btn" data-s="logout">Cerrar sesión</button></div>`;
   }
 
-  // ---- Inicio de sesión con código por correo (sin contraseña) ----
-  function openLogin(after) {
+  // ---- Inicio de sesión con correo y contraseña ----
+  function openLogin(after, mode = 'signup') {
     if (!cloudOn()) { toast('La nube todavía no está conectada'); return; }
-    const m = openModal(`<div class="login"><div class="m-head"><h3>Inicia sesión</h3><button class="icon-btn" data-x aria-label="Cerrar">${icon('close')}</button></div>
-      <form class="lg-s1"><p class="hint">Te enviaremos un código a tu correo. No necesitas contraseña.</p>
+    const m = openModal(`<div class="login"><div class="m-head"><h3>Tu cuenta de Sereno</h3><button class="icon-btn" data-x aria-label="Cerrar">${icon('close')}</button></div>
+      <div class="seg lg-tabs"><button type="button" data-mode="signup">Crear cuenta</button><button type="button" data-mode="signin">Ya tengo cuenta</button></div>
+      <form class="lg-f" novalidate>
         <input class="field" name="name" placeholder="Tu nombre (lo verán quienes compartan contigo)" autocomplete="name" enterkeyhint="next">
-        <input class="field" name="email" type="email" placeholder="tu@correo.com" autocomplete="email" inputmode="email" required enterkeyhint="send">
-        <button class="btn primary wide" type="submit">Enviarme el código</button></form>
-      <form class="lg-s2" hidden><p class="hint">Escribe el código que hemos enviado a <b class="lg-mail"></b>. Si no lo ves, mira en la carpeta de spam.</p>
-        <input class="field lg-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Código" required enterkeyhint="go">
-        <button class="btn primary wide" type="submit">Entrar</button><button class="btn wide" type="button" data-back>Usar otro correo</button></form>
+        <input class="field" name="email" type="email" placeholder="tu@correo.com" autocomplete="email" inputmode="email" enterkeyhint="next" autocapitalize="off">
+        <input class="field" name="password" type="password" placeholder="Contraseña (mínimo 6 caracteres)" autocomplete="new-password" enterkeyhint="go">
+        <button class="btn primary wide" type="submit"></button>
+        <p class="hint lg-note"></p>
+      </form>
       <p class="lg-err" hidden></p></div>`, 'askm loginm');
-    const el = m.el, s1 = $('.lg-s1', el), s2 = $('.lg-s2', el), err = $('.lg-err', el);
+    const el = m.el, f = $('.lg-f', el), err = $('.lg-err', el), btn = $('[type=submit]', f);
     const fail = msg => { err.textContent = msg; err.hidden = !msg; };
-    const busy = (f, on) => { const b = $('[type=submit]', f); b.disabled = on; b.classList.toggle('busy', on); };
-    let email = '', name = '';
-    setTimeout(() => s1.name.focus(), 250);
-    s1.addEventListener('submit', async e => {
+    const setMode = md => {
+      mode = md; fail('');
+      $$('[data-mode]', el).forEach(b => b.classList.toggle('on', b.dataset.mode === md));
+      f.name.hidden = md !== 'signup';
+      f.password.autocomplete = md === 'signup' ? 'new-password' : 'current-password';
+      f.password.placeholder = md === 'signup' ? 'Elige una contraseña (mínimo 6 caracteres)' : 'Contraseña';
+      btn.textContent = md === 'signup' ? 'Crear cuenta' : 'Entrar';
+      $('.lg-note', el).textContent = md === 'signup' ? 'Con la misma cuenta entras desde el iPhone y desde la web.' : '¿Es tu primera vez? Pulsa «Crear cuenta».';
+    };
+    setMode(mode);
+    $('.lg-tabs', el).addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
+    setTimeout(() => (mode === 'signup' ? f.name : f.email).focus(), 250);
+    f.addEventListener('submit', async e => {
       e.preventDefault(); fail('');
-      email = s1.email.value.trim().toLowerCase(); name = s1.name.value.trim();
+      const email = f.email.value.trim().toLowerCase(), password = f.password.value, name = f.name.value.trim();
       if (!/^\S+@\S+\.\S+$/.test(email)) { fail('Escribe un correo válido'); return; }
-      busy(s1, true);
+      if (password.length < 6) { fail('La contraseña debe tener al menos 6 caracteres'); return; }
+      btn.disabled = true; btn.classList.add('busy');
       try {
-        await sb('/auth/v1/otp', { method: 'POST', auth: false, body: { email, create_user: true } });
-        $('.lg-mail', el).textContent = email; s1.hidden = true; s2.hidden = false; s2.code.focus();
-      } catch (ex) { fail(ex.message); }
-      busy(s1, false);
-    });
-    $('[data-back]', s2).onclick = () => { s2.hidden = true; s1.hidden = false; fail(''); };
-    s2.addEventListener('submit', async e => {
-      e.preventDefault(); fail('');
-      const token = s2.code.value.replace(/\D/g, '');
-      if (token.length < 6) { fail('El código tiene al menos 6 cifras'); return; }
-      busy(s2, true);
-      try {
-        const s = await sb('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'email', email, token } });
+        const s = mode === 'signup'
+          ? await sb('/auth/v1/signup', { method: 'POST', auth: false, body: { email, password, data: name ? { name } : {} } })
+          : await sb('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email, password } });
+        if (!s || !s.access_token) throw new Error('No se pudo iniciar sesión. Inténtalo de nuevo.');
         setAuth(sessionOf(s));
         try {
           const body = { id: s.user.id, email: s.user.email }; if (name) body.name = name;
@@ -2038,7 +2043,7 @@
         m.close(); toast('¡Hola' + (me().name ? ', ' + me().name : '') + '! Sesión iniciada');
         await cloudSync({ first: true }); await refreshShared(); render();
         if (after) after();
-      } catch (ex) { fail(ex.message); busy(s2, false); }
+      } catch (ex) { fail(ex.message); btn.disabled = false; btn.classList.remove('busy'); }
     });
   }
 
@@ -2267,7 +2272,7 @@
       <p>Únete con tu cuenta para ver sus objetivos, requisitos y tareas, y llevar <b>tu propio avance</b>.</p><div class="join-act"></div></div></div>`;
     const box = $('.join-act', main);
     if (!cloudOn()) { box.innerHTML = '<p class="hint">Esta copia de Sereno no está conectada a la nube, así que no puede abrir invitaciones.</p>'; return; }
-    if (!me()) { box.innerHTML = `<button class="btn primary wide" data-a="login">${icon('user')}Iniciar sesión para unirme</button><p class="hint">Solo necesitas tu correo: te enviaremos un código.</p>`; return; }
+    if (!me()) { box.innerHTML = `<button class="btn primary wide" data-a="login">${icon('user')}Crear cuenta o entrar para unirme</button><p class="hint">Solo necesitas un correo y una contraseña.</p>`; return; }
     box.innerHTML = `<button class="btn primary wide" data-join>Unirme como ${esc(me().name || me().email)}</button><a class="btn wide" href="#/">Ahora no</a>`;
     $('[data-join]', box).onclick = e => { e.currentTarget.disabled = true; joinProject(r.id); };
   }
