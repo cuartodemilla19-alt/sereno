@@ -1,72 +1,45 @@
-# Conectar Sereno a la nube (cuentas y proyectos compartidos)
+# Sereno en la nube: cuentas y proyectos compartidos
 
-Con la nube activada:
+Sereno usa **Supabase** (plan gratuito) para tres cosas:
 
-- Cada persona **inicia sesión con su correo**: recibe un código de 6 cifras y no necesita contraseña.
-- Tus tareas se **sincronizan** entre el iPhone y la web.
-- Desde cualquier proyecto puedes pulsar **Compartir** y enviar un enlace. Quien lo abra se une con **su propia cuenta**, ve los objetivos, requisitos y tareas, y **marca su propio avance**. Solo el dueño puede cambiar el proyecto, y ve el avance de cada participante.
+- **Cuentas:** cada persona crea su cuenta con correo y contraseña.
+- **Sincronización:** las mismas tareas en el iPhone y en la web.
+- **Proyectos compartidos con un enlace:** quien abre el enlace se une con **su propia cuenta**, ve los objetivos, requisitos y tareas, y marca **su propio avance**. Solo el dueño puede cambiar el proyecto, y ve el avance de cada participante.
 
-Se usa **Supabase**, que tiene plan gratuito. Se configura una sola vez y se tarda unos 10 minutos.
+## Cómo está configurado
 
-## 1. Crear el proyecto
+| Qué | Valor |
+| --- | --- |
+| Proyecto de Supabase | `sereno` (organización «Sereno», plan Free, región Europa) |
+| Dirección | `https://yfocpztfongpvqddbzrg.supabase.co` |
+| Clave en la app | la clave **publishable** (pública), en [`web/config.js`](../web/config.js) |
+| Tablas y permisos | [`supabase/schema.sql`](../supabase/schema.sql), ya ejecutado |
+| Acceso | correo y contraseña, sin confirmación por correo |
 
-1. Entra en <https://supabase.com> y crea una cuenta (puedes usar tu cuenta de GitHub).
-2. Pulsa **New project**:
-   - Nombre: `sereno`.
-   - Contraseña de la base de datos: invéntala y guárdala, aunque Sereno no la necesita.
-   - Región: la más cercana a ti.
-   - Plan: **Free**.
-3. Espera uno o dos minutos a que termine de crearse.
-
-## 2. Crear las tablas y los permisos
-
-1. En el menú de la izquierda abre **SQL Editor** y pulsa **New query**.
-2. Copia todo el contenido de [`supabase/schema.sql`](../supabase/schema.sql), pégalo y pulsa **Run**.
-3. Debe aparecer «Success. No rows returned».
-
-Este archivo crea las tablas y también los permisos: cada persona solo puede leer y cambiar lo suyo, y solo el dueño puede editar un proyecto compartido.
-
-## 3. Que el correo lleve el código
-
-Por defecto Supabase envía un enlace, pero Sereno necesita el **código**.
-
-1. Ve a **Authentication → Emails** (en algunas versiones se llama **Email Templates**).
-2. En las plantillas **Magic Link** y **Confirm signup**, cambia el asunto y el cuerpo por algo así:
-   - Asunto: `Tu código de Sereno`
-   - Cuerpo:
-     ```html
-     <h2>Tu código de Sereno</h2>
-     <p>Escribe este código en la app para entrar:</p>
-     <p style="font-size:28px;letter-spacing:6px"><b>{{ .Token }}</b></p>
-     <p>Si no lo has pedido tú, ignora este correo.</p>
-     ```
-3. Guarda los cambios.
-
-> **Importante:** el servidor de correo gratuito de Supabase solo envía unos pocos correos por hora y está pensado para pruebas. Si van a usar Sereno varias personas, configura tu propio servidor de correo en **Authentication → Emails → SMTP Settings**. Por ejemplo, [Resend](https://resend.com) tiene un plan gratuito.
-
-## 4. Copiar la dirección y la clave pública
-
-1. Ve a **Project Settings → API**. En las versiones nuevas es **Project Settings → Data API** para la dirección y **API Keys** para la clave.
-2. Copia estos dos datos:
-   - **Project URL**, del tipo `https://abcdefgh.supabase.co`.
-   - La clave pública: **anon public** o **publishable** (`sb_publishable_…`).
-
-   **Nunca** uses la clave `service_role` ni la `secret`: esas dan acceso total.
-3. Pon los dos datos en [`web/config.js`](../web/config.js):
-   ```js
-   window.SERENO_CLOUD = {
-     url: 'https://abcdefgh.supabase.co',
-     key: 'tu-clave-publica',
-     site: 'https://cuartodemilla19-alt.github.io/sereno/',
-   };
-   ```
-4. Sube el cambio a GitHub. La web se actualiza sola y GitHub Actions genera un IPA nuevo.
-
-La clave pública puede ir en el código sin problema, porque quien decide qué puede hacer cada usuario son los permisos del paso 2.
+- **La clave pública** puede estar en el código. Lo que decide qué puede hacer cada usuario es la seguridad por filas de la base de datos:
+  - Cada persona solo ve sus propios datos.
+  - Un participante solo puede marcar su avance, no editar el proyecto ni el avance de otros.
+  - Quien no está en un proyecto no ve nada de él.
+- **La clave secreta** (`sb_secret_…`) nunca debe ir en la app ni compartirse.
+- **Por qué no se confirma el correo:** el plan gratuito no deja personalizar los correos y solo envía unos pocos por hora. Por eso no se manda ninguno. Si algún día configuras un servidor de correo propio (Authentication → Emails → SMTP Settings), puedes volver a activar «Confirm email» en Authentication → Sign In / Providers.
 
 ## Cómo se usa
 
-- **Iniciar sesión:** Ajustes → Cuenta y nube → Iniciar sesión. Escribe tu nombre y tu correo, y después el código que recibas.
-- **Compartir:** abre un proyecto y pulsa el icono de compartir, arriba a la derecha (o ··· → Compartir con un enlace). Copia el enlace o envíalo. En esa misma ventana ves a los participantes con su barra de avance, puedes quitar a alguien o dejar de compartir.
-- **Unirse:** abre el enlace, inicia sesión y el proyecto aparece en **Compartidos conmigo**. Marca tus tareas y los pasos de cada una; tu avance es solo tuyo. Con ··· puedes actualizar, reiniciar tu avance o salir del proyecto.
-- **Varios dispositivos:** inicia sesión con el mismo correo en el iPhone y en la web. La primera vez Sereno pregunta si quieres usar los datos de tu cuenta o los del dispositivo.
+- **Crear cuenta o entrar:** Ajustes → Cuenta y nube → «Crear cuenta o entrar».
+- **Compartir:**
+  1. Abre un proyecto y pulsa el icono de compartir, arriba a la derecha (o ··· → «Compartir con un enlace»).
+  2. Copia o envía el enlace.
+  3. En esa misma ventana ves a cada participante con su barra de avance, puedes quitar a alguien o dejar de compartir.
+- **Unirse:**
+  1. Abre el enlace y crea tu cuenta o entra.
+  2. El proyecto aparece en «Compartidos conmigo».
+  3. Marca tus tareas y sus pasos; tu avance es solo tuyo.
+  4. Con ··· puedes actualizar, reiniciar tu avance o salir del proyecto.
+- **Varios dispositivos:** entra con la misma cuenta. La primera vez Sereno pregunta si quieres usar los datos de tu cuenta o los del dispositivo.
+
+## Administrar
+
+- **Ver usuarios:** Supabase → Authentication → Users.
+- **Ver los datos:** Supabase → Table Editor. Las tablas son `profiles`, `user_data`, `shared_projects`, `members` y `progress`.
+- **Contraseña olvidada:** de momento no hay recuperación automática. Desde Authentication → Users puedes borrar la cuenta para que la persona la vuelva a crear (perderá lo que tuviera sincronizado), o configurar SMTP para enviar correos de recuperación.
+- **Plan gratuito:** si un proyecto no tiene actividad durante una semana, Supabase lo pausa. Se reactiva desde el panel con un clic.

@@ -17,7 +17,7 @@ Los datos se guardan solo en el dispositivo.
 
 ## Cuentas y proyectos compartidos
 
-Sereno puede iniciar sesión con correo, sincronizar dispositivos y compartir proyectos con un enlace (cada participante lleva su propio avance). Se activa conectando un proyecto gratuito de Supabase: sigue [docs/NUBE.md](docs/NUBE.md).
+Sereno puede iniciar sesión con correo, sincronizar dispositivos y compartir proyectos con un enlace (cada participante lleva su propio avance). Funciona con un proyecto gratuito de Supabase ya configurado: detalles en [docs/NUBE.md](docs/NUBE.md).
 
 ## Instalar en el iPhone
 
